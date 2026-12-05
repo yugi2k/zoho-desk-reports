@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Desk Portal | Support Operations</title>
+  <link rel="icon" href="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://accounts.google.com/gsi/client?onload=renderGoogleButton" async defer></script>
+  <link rel="stylesheet" href="./shared.css">
+</head>
+<body>
+  <!-- DEPARTMENT EMAIL PREVIEW MODAL -->
+  <div id="emailPreviewModal" class="modal-overlay">
+    <div class="modal-content animate-in" style="max-width: 800px; width: 95vw; background: #ffffff; color: #1d1d1f; text-align: left; padding: 40px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 25px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px;">
+          <div>
+            <h2 style="margin:0; font-weight:700; color:#1d1d1f; font-size: 1.5rem;" id="emailPreviewTitle">Report Preview</h2>
+            <p style="color: #86868b; margin-top: 5px; font-weight: 500; font-size: 0.9rem;">Review before sending.</p>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+              <input type="email" id="emailSendTo" class="filter-input" placeholder="Your Email Address" style="width: 200px;">
+              <button class="btn-action" id="btnSendEmail" onclick="sendDeptEmail()" style="background:#34C759;">Send Email</button>
+              <button class="icon-btn" onclick="document.getElementById('emailPreviewModal').style.display='none'" style="border-color:#cbd5e1; color:#1d1d1f; background: transparent;">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+              </button>
+          </div>
+      </div>
+      <div id="emailPreviewContent" style="max-height: 60vh; overflow-y: auto; background: #f5f7fa; padding: 20px; border-radius: 8px;"></div>
+    </div>
+  </div>
+
+
+  <!-- SECURE APP WRAPPER -->
+  <div id="view-secure-app" class="page-view">
+    <div id="appHeader"></div>
+
+    <!-- 1. DASHBOARD VIEW -->
+    <div id="view-dashboard" class="app-subview">
+      <!-- SKELETON LOADER CONTAINER -->
+      <div id="dashboardSkeleton" style="display:block;">
+         <div class="skeleton-wrapper">
+           <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+         </div>
+         <div class="skeleton-wrapper" style="grid-template-columns: 1fr 1fr;">
+           <div class="skeleton-card" style="height: 350px;"></div><div class="skeleton-card" style="height: 350px;"></div>
+         </div>
+      </div>
+
+      <!-- CLASSIC DASHBOARD CONTAINER -->
+      <div id="dashboardClassicContainer" style="display:none;"></div>
+    </div>
+
+    <!-- 2. REPORTS VIEW -->
+    <div id="view-reports" class="app-subview" style="display:none;">
+      <div class="controls-container animate-in delay-1">
+        <div class="filters-group">
+          <div class="custom-select" style="width: 200px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('reportsDeptDropdown')"><span id="reportsDeptLabel">All Departments</span> ▼</div>
+            <div class="select-dropdown" id="reportsDeptDropdown">
+              <label onclick="setReportsFilter('department', 'All', 'All Departments')">All Departments</label>
+              <label onclick="setReportsFilter('department', 'Support', 'Support')">Support</label>
+              <label onclick="setReportsFilter('department', 'Services', 'Services')">Services</label>
+              <label onclick="setReportsFilter('department', 'Development', 'Development')">Development</label>
+              <label onclick="setReportsFilter('department', 'Production', 'Production')">Production</label>
+              <label onclick="setReportsFilter('department', 'IT Requests', 'IT Requests')">IT Requests</label>
+              <label onclick="setReportsFilter('department', 'Project Management', 'Project Management')">Project Management</label>
+              <label onclick="setReportsFilter('department', 'Specialist Team', 'Specialist Team')">Specialist Team</label>
+              <label onclick="setReportsFilter('department', 'Billing', 'Billing')">Billing</label>
+              <label onclick="setReportsFilter('department', 'Concierge Services', 'Concierge Services')">Concierge Services</label>
+              <label onclick="setReportsFilter('department', 'SalesHelp', 'SalesHelp')">SalesHelp</label>
+            </div>
+          </div>
+          <div class="custom-select" style="width: 210px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('reportsTimeDropdown')"><span id="reportsTimeLabel">Any Update Time</span> ▼</div>
+            <div class="select-dropdown" id="reportsTimeDropdown">
+              <label onclick="setReportsFilter('timeframe', 'All', 'Any Update Time')">Any Update Time</label>
+              <label onclick="setReportsFilter('timeframe', '14', 'No Updates > 2 Weeks')">No Updates > 2 Weeks</label>
+              <label onclick="setReportsFilter('timeframe', '30', 'No Updates > 30 Days')">No Updates > 30 Days</label>
+              <label onclick="setReportsFilter('timeframe', '60', 'No Updates > 60 Days')">No Updates > 60 Days</label>
+            </div>
+          </div>
+        </div>
+        <div class="toggle-wrapper">
+          <span>90-Day History</span>
+          <label class="switch">
+            <input type="checkbox" id="reportsHistoryToggle" onchange="handleReportsToggle()">
+            <span class="slider"></span>
+          </label>
+          <span id="reportsLoadingIndicator" style="display:none;" class="loading-spinner"></span>
+        </div>
+      </div>
+      
+      <div class="controls-panel glass-panel animate-in delay-1" style="margin-bottom: 20px;">
+        <div class="filter-group">
+          <label>Search</label>
+          <input type="text" id="reportsSearchText" class="filter-input" placeholder="Ticket # or Subject..." onkeyup="renderReportsView()" style="width: 160px;">
+        </div>
+        <div class="filter-group"><label>Start Date</label><input type="text" id="reportsDateStart" class="filter-input" placeholder="Select Date..." style="width: 130px;"></div>
+        <div class="filter-group"><label>End Date</label><input type="text" id="reportsDateEnd" class="filter-input" placeholder="Select Date..." style="width: 130px;"></div>
+        <div class="filter-group">
+          <label>Assignee</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('reportsAssigneeDropdown')"><span id="reportsAssigneeLabel">All Assignees</span> ▼</div>
+            <div class="select-dropdown" id="reportsAssigneeDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Status</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('reportsStatusDropdown')"><span id="reportsStatusLabel">All Statuses</span> ▼</div>
+            <div class="select-dropdown" id="reportsStatusDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Classification</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('reportsClassDropdown')"><span id="reportsClassLabel">All Classes</span> ▼</div>
+            <div class="select-dropdown" id="reportsClassDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Columns</label>
+          <div class="custom-select" style="width: 160px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('reportsColsDropdown')"><span id="reportsColsLabel">Cols</span> ▼</div>
+            <div class="select-dropdown" id="reportsColsDropdown"></div>
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-left: auto; align-items: center;">
+          <div style="display: flex; align-items: center; padding: 0 16px; height: 40px; background: rgba(10, 132, 255, 0.1); border: 1px solid rgba(10, 132, 255, 0.2); border-radius: 8px; color: var(--accent); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; margin-right: 10px;">
+            Total Tickets: <span id="reportsTotalCount" style="margin-left: 8px; font-size: 1.2rem; font-weight: 700;">0</span>
+          </div>
+          <button class="btn-action" style="background-color: #FF9500;" onclick="navigateTo('tickets', 'missingFields', 'all')" data-tooltip="View tickets missing Priority or Classification">Missing Fields</button>
+          <button class="btn-action btn-danger" onclick="window.location.href=getRouteUrl('critical')" data-tooltip="Critical Reports">Critical Reports</button>
+          <button class="btn-action btn-clear" onclick="clearReportsLocalFilters()">Clear</button>
+          <button class="btn-action btn-export" onclick="exportReportsToCSV()">Export</button>
+        </div>
+      </div>
+
+      <div class="section-title animate-in delay-1" id="reportsCardsTitle">Global Priority Distribution (Open Tickets)</div>
+      <div class="dashboard-grid animate-in delay-1" id="reportsPriorityCardsContainer"></div>
+      
+      <div class="section-title animate-in delay-1">Ticket Log <span id="reportsFilterSubtext" style="font-weight:normal; font-size:0.9rem; color:#888;"></span></div>
+      <div class="table-container glass-panel animate-in delay-1">
+        <table>
+          <thead id="reportsTableHeader"></thead>
+          <tbody id="reportsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+
+    <!-- 3. AGENTS VIEW -->
+    <div id="view-agents" class="app-subview" style="display:none;">
+      <div id="agentsListView" class="animate-in delay-1">
+        <div class="table-container glass-panel">
+          <table>
+            <thead>
+              <tr><th>Agent Name</th><th>Email Address</th><th>Current Open Tickets</th><th>Action</th></tr>
+            </thead>
+            <tbody id="agentsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="agentDetailsView" class="animate-in delay-1" style="display:none;">
+        <div class="section-title">Performance Summary</div>
+        <div class="dashboard-grid" id="agentStatsCards"></div>
+        <div class="section-title">Current Open Backlog By Priority</div>
+        <div class="dashboard-grid" id="agentPriorityCards"></div>
+        <div class="section-title">Assigned Tickets</div>
+        <div class="controls-panel glass-panel">
+          <div class="filter-group">
+            <label>Search</label>
+            <input type="text" id="agentSearchText" class="filter-input" placeholder="ID or Subject..." onkeyup="applyAgentFilters()" style="width: 160px;">
+          </div>
+          <div class="filter-group"><label>Start Date</label><input type="text" id="agentDateStart" class="filter-input" placeholder="Select Date..." style="width: 130px;"></div>
+          <div class="filter-group"><label>End Date</label><input type="text" id="agentDateEnd" class="filter-input" placeholder="Select Date..." style="width: 130px;"></div>
+          <div class="filter-group">
+            <label>Status</label>
+            <div class="custom-select">
+              <div class="select-btn filter-input" onclick="toggleDropdown('agentStatusDropdown')"><span id="agentStatusLabel">All Statuses</span> ▼</div>
+              <div class="select-dropdown" id="agentStatusDropdown"></div>
+            </div>
+          </div>
+          <div class="filter-group">
+            <label>Priority</label>
+            <div class="custom-select">
+              <div class="select-btn filter-input" onclick="toggleDropdown('agentPriorityDropdown')"><span id="agentPriorityLabel">All Priorities</span> ▼</div>
+              <div class="select-dropdown" id="agentPriorityDropdown"></div>
+            </div>
+          </div>
+          <div class="filter-group">
+            <label>Classification</label>
+            <div class="custom-select">
+              <div class="select-btn filter-input" onclick="toggleDropdown('agentClassDropdown')"><span id="agentClassLabel">All Classes</span> ▼</div>
+              <div class="select-dropdown" id="agentClassDropdown"></div>
+            </div>
+          </div>
+          <div class="filter-group">
+            <label>Columns</label>
+            <div class="custom-select" style="width: 160px;">
+              <div class="select-btn filter-input" onclick="toggleDropdown('agentsColsDropdown')"><span id="agentsColsLabel">Cols</span> ▼</div>
+              <div class="select-dropdown" id="agentsColsDropdown"></div>
+            </div>
+          </div>
+          <div class="btn-group" style="margin-left: auto;">
+            <button class="btn-action btn-clear" onclick="clearAgentFilters()">Clear</button>
+          </div>
+        </div>
+        <div class="table-container glass-panel">
+          <table>
+            <thead id="agentsTableHeader"></thead>
+            <tbody id="agentTicketsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- 4. TICKETS VIEW -->
+    <div id="view-tickets" class="app-subview" style="display:none;">
+      <div class="controls-panel glass-panel animate-in">
+        <div class="filter-group"><label>Start Date</label><input type="text" id="ticketsDateStart" placeholder="Select Date..."></div>
+        <div class="filter-group"><label>End Date</label><input type="text" id="ticketsDateEnd" placeholder="Select Date..."></div>
+        <div class="filter-group">
+          <label>Client Name</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('ticketsClientDropdown')"><span id="ticketsClientLabel">All Clients</span> ▼</div>
+            <div class="select-dropdown" id="ticketsClientDropdown"></div>
+          </div>
+        </div>
+        
+        <!-- Fix 2: Dev Role Toggle on Tickets View -->
+        <div class="filter-group" id="ticketsRoleToggleGroup" style="display: none; align-items: center; justify-content: flex-end; padding-bottom: 5px;">
+           <div class="role-toggle-group">
+              <button class="role-btn active" id="btnRoleTicketsAll" onclick="setTicketsRoleFilter('All')">All</button>
+              <button class="role-btn" id="btnRoleTicketsDev" onclick="setTicketsRoleFilter('Dev')">Developers</button>
+              <button class="role-btn" id="btnRoleTicketsQA" onclick="setTicketsRoleFilter('QA')">Testers</button>
+              <button class="role-btn" id="btnRoleTicketsOther" onclick="setTicketsRoleFilter('Other')">Others</button>
+           </div>
+        </div>
+
+        <div class="filter-group">
+          <label>Assignee</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('ticketsAssigneeDropdown')"><span id="ticketsAssigneeLabel">All Assignees</span> ▼</div>
+            <div class="select-dropdown" id="ticketsAssigneeDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Priority</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('ticketsPriorityDropdown')"><span id="ticketsPriorityLabel">All Priorities</span> ▼</div>
+            <div class="select-dropdown" id="ticketsPriorityDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Status</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('ticketsStatusDropdown')"><span id="ticketsStatusLabel">All Statuses</span> ▼</div>
+            <div class="select-dropdown" id="ticketsStatusDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Classification</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('ticketsClassDropdown')"><span id="ticketsClassLabel">All Classes</span> ▼</div>
+            <div class="select-dropdown" id="ticketsClassDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Columns</label>
+          <div class="custom-select" style="width: 160px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('ticketsColsDropdown')"><span id="ticketsColsLabel">Cols</span> ▼</div>
+            <div class="select-dropdown" id="ticketsColsDropdown"></div>
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-left: auto; align-items: center;">
+          <div style="display: flex; align-items: center; padding: 0 16px; height: 40px; background: rgba(10, 132, 255, 0.1); border: 1px solid rgba(10, 132, 255, 0.2); border-radius: 8px; color: var(--accent); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; margin-right: 10px;">
+            Total Tickets: <span id="ticketsTotalCount" style="margin-left: 8px; font-size: 1.2rem; font-weight: 700;">0</span>
+          </div>
+          <button class="btn-action btn-danger" id="btnSupportSla" onclick="navigateTo('sla')" style="display: none;" data-tooltip="Monitor Support SLA Breaches">SLA</button>
+          <button class="btn-action" id="btnDeptEmailPreview" onclick="openEmailPreview()" style="background-color: #5856D6; display: none;">Preview & Email Report</button>
+          <button class="btn-action btn-clear" onclick="clearTicketsFilters()" data-tooltip="Reset all filters">Clear</button>
+          <button class="btn-action btn-export" onclick="exportTicketsToCSV()" data-tooltip="Download current view">Export</button>
+        </div>
+      </div>
+      <div class="table-container glass-panel animate-in delay-1">
+        <table>
+          <thead id="ticketsTableHeader"></thead>
+          <tbody id="ticketsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    
+
+    <!-- 6. ADMIN RESOLUTION TIME ENTRY VIEW -->
+    <div id="view-admin" class="app-subview" style="display:none;">
+      
+      <div class="section-title animate-in delay-1">Admin Configuration: Development Team Mapping</div>
+      <div class="glass-panel animate-in delay-1" style="padding: 20px; margin-bottom: 30px; position: relative; z-index: 50;">
+         <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">Map assignees to roles. This controls the Developer/Tester/Other filters on the Development reports. <span id="roleSaveStatus" style="margin-left: 12px; color: #34C759; font-weight: 600; display: none;"></span></p>
+         
+         <div style="display: flex; gap: 20px; margin-top: 15px; flex-wrap: wrap;">
+            
+            <!-- DEVELOPERS SELECTOR -->
+            <div style="flex: 1; min-width: 300px; position: relative;" id="adminDevContainer">
+               <label style="display:block; font-size: 0.8rem; font-weight: 600; color: var(--accent); margin-bottom: 8px;">DEVELOPERS</label>
+               <div class="tag-input-container" id="devTagContainer" onclick="document.getElementById('devAgentSelectBtn').click()">
+                  <input type="text" class="tag-input" placeholder="Click to select..." readonly>
+               </div>
+               
+               <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
+                 <div class="select-btn filter-input" id="devAgentSelectBtn" onclick="toggleDropdown('adminDevDropdown')" style="display:none;"></div>
+                 <div class="tag-dropdown" id="adminDevDropdown">
+                    <!-- Populated via JS -->
+                 </div>
+               </div>
+            </div>
+
+            <!-- TESTERS SELECTOR -->
+            <div style="flex: 1; min-width: 300px; position: relative;" id="adminQaContainer">
+               <label style="display:block; font-size: 0.8rem; font-weight: 600; color: #34C759; margin-bottom: 8px;">TESTERS (QA)</label>
+               <div class="tag-input-container" id="qaTagContainer" onclick="document.getElementById('qaAgentSelectBtn').click()">
+                  <input type="text" class="tag-input" placeholder="Click to select..." readonly>
+               </div>
+               
+               <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
+                 <div class="select-btn filter-input" id="qaAgentSelectBtn" onclick="toggleDropdown('adminQaDropdown')" style="display:none;"></div>
+                 <div class="tag-dropdown" id="adminQaDropdown">
+                    <!-- Populated via JS -->
+                 </div>
+               </div>
+            </div>
+            
+         </div>
+      </div>
+
+      <div class="section-title animate-in delay-1">Admin Configuration: Issue Resolved Times</div>
+      <div class="table-container glass-panel animate-in delay-1">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket #</th>
+              <th>Subject</th>
+              <th>Priority / Status</th>
+              <th>Manually Edit: Issue Resolved Time</th>
+            </tr>
+          </thead>
+          <tbody id="adminTableBody">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+
+    <!-- 7. AI SEARCH VIEW -->
+    <div id="view-ai-search" class="app-subview" style="display:none; text-align: center; padding-top: 50px;">
+       <h2 class="animate-in" style="font-size: 2.2rem; margin-bottom: 40px; font-weight: 700; letter-spacing: -0.02em;">Tell me what you’re looking for</h2>
+       <div class="animate-in delay-1" style="max-width: 650px; margin: 0 auto; display: flex; gap: 15px;">
+         <input type="text" id="aiSearchInput" class="filter-input" placeholder="e.g. Pull tickets related to security submitted this year..." style="flex:1; padding: 18px 24px; font-size: 1.1rem; border-radius: 12px; box-shadow: var(--glass-shadow);">
+         <button class="btn-action btn-export" onclick="runAiSearch()" id="aiSearchBtn" style="padding: 0 35px; font-size: 1.1rem; border-radius: 12px; box-shadow: var(--glass-shadow);">Search</button>
+       </div>
+       
+       <div id="aiSearchLoader" style="display:none; margin-top: 50px; font-weight: 500; font-size: 1.1rem; color: var(--accent);">
+         <span class="loading-spinner" style="width: 20px; height: 20px; margin-right: 10px; margin-left: 0; vertical-align: middle;"></span> Analyzing query & searching live Zoho database...
+       </div>
+       
+       <div class="controls-panel glass-panel" id="aiSearchControls" style="display:none; margin-top: 30px; margin-bottom: 20px; text-align: left;">
+          <div class="filter-group">
+            <label>Columns</label>
+            <div class="custom-select" style="width: 200px;">
+              <div class="select-btn filter-input" onclick="toggleDropdown('aiColsDropdown')"><span id="aiColsLabel">Cols</span> ▼</div>
+              <div class="select-dropdown" id="aiColsDropdown"></div>
+            </div>
+          </div>
+          <div class="btn-group" style="margin-left: auto;">
+            <button class="btn-action btn-export" onclick="exportAiToCSV()">Export Data</button>
+          </div>
+       </div>
+
+       <div class="table-container glass-panel" id="aiSearchTableContainer" style="display: none; text-align: left;">
+         <table>
+             <thead id="aiSearchTableHeader"></thead>
+             <tbody id="aiSearchTableBody"></tbody>
+         </table>
+       </div>
+    </div>
+
+
+    <!-- 8. ANOMALY DETECTION VIEW -->
+    <div id="view-anomaly" class="app-subview" style="display:none;">
+      <div class="controls-panel glass-panel animate-in delay-1" style="display: flex; justify-content: space-between;">
+        <div class="filter-group">
+          <label>Department</label>
+          <div class="custom-select" style="width: 220px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('anomalyDeptDropdown')"><span id="anomalyDeptLabel">All Departments</span> ▼</div>
+            <div class="select-dropdown" id="anomalyDeptDropdown"></div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn-action btn-clear" onclick="clearAnomalyFilters()">Clear</button>
+          <button class="btn-action btn-export" onclick="exportAnomalyToCSV()">Export Data</button>
+        </div>
+      </div>
+      <div class="anomaly-layout">
+        <div class="anomaly-sidebar animate-in delay-1">
+          <div class="glass-panel" style="padding: 20px;">
+            <div class="section-title" style="margin-top: 0;">Anomalies Overview</div>
+            <div class="anomaly-overview-grid" id="anomalyWidgetContainer"></div>
+          </div>
+          <div class="glass-panel" style="padding: 20px;">
+            <div class="section-title" style="margin-top: 0;">Spike Detection (Last 24h)</div>
+            <div id="anomalySpikeContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+          </div>
+        </div>
+        <div class="anomaly-main table-container glass-panel animate-in delay-2" style="max-height: 75vh; overflow-y: auto;">
+          <table>
+            <thead style="position: sticky; top: 0; z-index: 10;">
+              <tr><th>Ticket #</th><th>Subject</th><th>Detected Anomaly</th><th>Detected Reason</th><th>Flag Level</th><th>Action</th></tr>
+            </thead>
+            <tbody id="anomalyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- 10. SUPPORT SLA MONITORING VIEW -->
+    <div id="view-sla" class="app-subview" style="display:none;">
+      <div class="controls-panel glass-panel animate-in" style="margin-bottom: 18px;">
+        <div class="filter-group">
+          <label>Global Search</label>
+          <input type="text" id="slaSearchText" class="filter-input" placeholder="Ticket #, Subject, Client..." onkeyup="applySlaFilters()" style="width: 190px;">
+        </div>
+        <div class="filter-group">
+          <label>Global Assignee</label>
+          <div class="custom-select" style="width: 190px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('slaAssigneeDropdown')"><span id="slaAssigneeLabel">All Assignees</span> ▼</div>
+            <div class="select-dropdown" id="slaAssigneeDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Global Priority</label>
+          <div class="custom-select" style="width: 170px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('slaPriorityDropdown')"><span id="slaPriorityLabel">All Priorities</span> ▼</div>
+            <div class="select-dropdown" id="slaPriorityDropdown"></div>
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-left: auto; align-items: center; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; padding: 0 16px; height: 40px; background: rgba(255, 59, 48, 0.12); border: 1px solid rgba(255, 59, 48, 0.3); border-radius: 8px; color: #FF3B30; font-weight: 700; font-size: 0.85rem; text-transform: uppercase;">
+            Total Breaches: <span id="slaTotalCount" style="margin-left: 8px; font-size: 1.2rem; font-weight: 800;">0</span>
+          </div>
+          <button class="btn-action" id="btnToggleAllSla" onclick="toggleAllSlaSections()" style="background-color: var(--accent);">Expand All</button>
+          <button class="btn-action btn-clear" onclick="clearSlaFilters()">Clear All</button>
+          <button class="btn-action btn-export" onclick="exportSlaToCSV()">Export All CSV</button>
+        </div>
+      </div>
+
+      <!-- Sync Notice Banner if Apps Script hasn't been updated & refreshed yet -->
+      <div id="slaSyncWarning" class="glass-panel" style="display:none; padding: 12px 20px; margin-bottom: 16px; border-left: 4px solid #FF9500; background: rgba(255, 149, 0, 0.12); font-size: 0.88rem; color: var(--text-main);">
+        ⚠️ <strong>Backend Sync Required:</strong> Zoho's list API omits <code>Agent Responded Time</code> unless the updated <code>code.gs</code> is deployed. Deploy the updated <code>code.gs</code> and press <strong>Alt + R</strong> (Admin PIN) once to populate exact Zoho Agent Responded timestamps.
+      </div>
+
+      <!-- Compact Summary KPI Strip (clicking jumps & expands that section) -->
+      <div class="sla-summary-strip animate-in delay-1">
+        <div class="glass-panel sla-kpi-mini" style="border-left: 4px solid #FF3B30;" onclick="focusSlaSection('sec1')">
+          <div>
+            <h4>New • No First Reply &gt; 2h</h4>
+            <div style="font-size: 0.78rem; color: var(--text-muted);" id="slaKpiSub1">Click to expand</div>
+          </div>
+          <span class="kpi-num" style="color: #FF3B30;" id="slaKpiCount1">0</span>
+        </div>
+        <div class="glass-panel sla-kpi-mini" style="border-left: 4px solid #FF9500;" onclick="focusSlaSection('sec2')">
+          <div>
+            <h4>Ongoing • Client Waiting &gt; 2h</h4>
+            <div style="font-size: 0.78rem; color: var(--text-muted);" id="slaKpiSub2">Click to expand</div>
+          </div>
+          <span class="kpi-num" style="color: #FF9500;" id="slaKpiCount2">0</span>
+        </div>
+        <div class="glass-panel sla-kpi-mini" style="border-left: 4px solid #AF52DE;" onclick="focusSlaSection('sec3')">
+          <div>
+            <h4>Stale • No Agent Reply &gt; 2w</h4>
+            <div style="font-size: 0.78rem; color: var(--text-muted);" id="slaKpiSub3">Click to expand</div>
+          </div>
+          <span class="kpi-num" style="color: #AF52DE;" id="slaKpiCount3">0</span>
+        </div>
+      </div>
+
+      <!-- SEC1: COLLAPSIBLE ACCORDION (Minimized by default) -->
+      <div class="glass-panel sla-accordion animate-in delay-1" id="slaAccordion_sec1">
+        <div class="sla-accordion-header" onclick="toggleSlaSection('sec1')">
+          <div class="sla-acc-left">
+            <span class="sla-acc-dot" style="background: #FF3B30; box-shadow: 0 0 10px #FF3B3099;"></span>
+            <div>
+              <h3 class="sla-acc-title">Section 1: New Tickets — No First Response (&gt; 2 Hours)</h3>
+              <p class="sla-acc-desc">Arrived over 2 clock hours ago (24/7) with zero agent reply sent to client</p>
+            </div>
+          </div>
+          <div class="sla-acc-right">
+            <div class="sla-prio-pills" id="slaPills_sec1"></div>
+            <span class="sla-count-badge" style="background: rgba(255, 59, 48, 0.15); color: #FF3B30; border: 1px solid rgba(255, 59, 48, 0.3);" id="slaBadge_sec1">0 Tickets</span>
+            <div class="sla-chevron" title="Expand / Minimize">▼</div>
+          </div>
+        </div>
+        <div class="sla-accordion-body">
+          <div class="sla-section-toolbar" onclick="event.stopPropagation()">
+            <div class="filter-group">
+              <label>Search</label>
+              <input type="text" id="slaSearch_sec1" class="filter-input" placeholder="Ticket #, Subject, Client..." onkeyup="applySlaSectionFilters('sec1')" style="width: 185px;">
+            </div>
+            <div class="filter-group">
+              <label>Assignee</label>
+              <div class="custom-select" style="width: 185px;">
+                <div class="select-btn filter-input" onclick="toggleDropdown('slaAssigneeDropdown_sec1')"><span id="slaAssigneeLabel_sec1">All Assignees</span> ▼</div>
+                <div class="select-dropdown" id="slaAssigneeDropdown_sec1"></div>
+              </div>
+            </div>
+            <div class="filter-group">
+              <label>Priority</label>
+              <div class="custom-select" style="width: 165px;">
+                <div class="select-btn filter-input" onclick="toggleDropdown('slaPriorityDropdown_sec1')"><span id="slaPriorityLabel_sec1">All Priorities</span> ▼</div>
+                <div class="select-dropdown" id="slaPriorityDropdown_sec1"></div>
+              </div>
+            </div>
+            <div class="btn-group" style="margin-left: auto; align-items: center;">
+              <button class="btn-action btn-clear" onclick="clearSlaSectionFilters('sec1')">Clear</button>
+              <button class="btn-action btn-export" onclick="exportSlaSectionToCSV('sec1')">Export CSV</button>
+            </div>
+          </div>
+          <div class="sla-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Subject</th>
+                  <th>Client Name</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Assignee</th>
+                  <th>Created Date</th>
+                  <th>Customer Responded Time</th>
+                  <th>Agent Responded Time</th>
+                  <th>Unresponded For</th>
+                </tr>
+              </thead>
+              <tbody id="slaBody_sec1"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEC2: COLLAPSIBLE ACCORDION (Minimized by default) -->
+      <div class="glass-panel sla-accordion animate-in delay-2" id="slaAccordion_sec2">
+        <div class="sla-accordion-header" onclick="toggleSlaSection('sec2')">
+          <div class="sla-acc-left">
+            <span class="sla-acc-dot" style="background: #FF9500; box-shadow: 0 0 10px #FF950099;"></span>
+            <div>
+              <h3 class="sla-acc-title">Section 2: Ongoing Tickets — Customer Replied, No Agent Follow-Up (&gt; 2 Hours)</h3>
+              <p class="sla-acc-desc">Client sent a newer response than the last agent reply and has waited over 2 clock hours (24/7)</p>
+            </div>
+          </div>
+          <div class="sla-acc-right">
+            <div class="sla-prio-pills" id="slaPills_sec2"></div>
+            <span class="sla-count-badge" style="background: rgba(255, 149, 0, 0.15); color: #FF9500; border: 1px solid rgba(255, 149, 0, 0.3);" id="slaBadge_sec2">0 Tickets</span>
+            <div class="sla-chevron" title="Expand / Minimize">▼</div>
+          </div>
+        </div>
+        <div class="sla-accordion-body">
+          <div class="sla-section-toolbar" onclick="event.stopPropagation()">
+            <div class="filter-group">
+              <label>Search</label>
+              <input type="text" id="slaSearch_sec2" class="filter-input" placeholder="Ticket #, Subject, Client..." onkeyup="applySlaSectionFilters('sec2')" style="width: 185px;">
+            </div>
+            <div class="filter-group">
+              <label>Assignee</label>
+              <div class="custom-select" style="width: 185px;">
+                <div class="select-btn filter-input" onclick="toggleDropdown('slaAssigneeDropdown_sec2')"><span id="slaAssigneeLabel_sec2">All Assignees</span> ▼</div>
+                <div class="select-dropdown" id="slaAssigneeDropdown_sec2"></div>
+              </div>
+            </div>
+            <div class="filter-group">
+              <label>Priority</label>
+              <div class="custom-select" style="width: 165px;">
+                <div class="select-btn filter-input" onclick="toggleDropdown('slaPriorityDropdown_sec2')"><span id="slaPriorityLabel_sec2">All Priorities</span> ▼</div>
+                <div class="select-dropdown" id="slaPriorityDropdown_sec2"></div>
+              </div>
+            </div>
+            <div class="btn-group" style="margin-left: auto; align-items: center;">
+              <button class="btn-action btn-clear" onclick="clearSlaSectionFilters('sec2')">Clear</button>
+              <button class="btn-action btn-export" onclick="exportSlaSectionToCSV('sec2')">Export CSV</button>
+            </div>
+          </div>
+          <div class="sla-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Subject</th>
+                  <th>Client Name</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Assignee</th>
+                  <th>Created Date</th>
+                  <th>Customer Responded Time</th>
+                  <th>Agent Responded Time</th>
+                  <th>Client Waiting</th>
+                </tr>
+              </thead>
+              <tbody id="slaBody_sec2"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEC3: COLLAPSIBLE ACCORDION (Minimized by default) -->
+      <div class="glass-panel sla-accordion animate-in delay-3" id="slaAccordion_sec3">
+        <div class="sla-accordion-header" onclick="toggleSlaSection('sec3')">
+          <div class="sla-acc-left">
+            <span class="sla-acc-dot" style="background: #AF52DE; box-shadow: 0 0 10px #AF52DE99;"></span>
+            <div>
+              <h3 class="sla-acc-title">Section 3: Stale Tickets — No Agent Response (&gt; 2 Weeks)</h3>
+              <p class="sla-acc-desc">No new agent response sent for over 14 days (24/7), including On Hold &amp; Awaiting Response</p>
+            </div>
+          </div>
+          <div class="sla-acc-right">
+            <div class="sla-prio-pills" id="slaPills_sec3"></div>
+            <span class="sla-count-badge" style="background: rgba(175, 82, 222, 0.15); color: #AF52DE; border: 1px solid rgba(175, 82, 222, 0.3);" id="slaBadge_sec3">0 Tickets</span>
+            <div class="sla-chevron" title="Expand / Minimize">▼</div>
+          </div>
+        </div>
+        <div class="sla-accordion-body">
+          <div class="sla-section-toolbar" onclick="event.stopPropagation()">
+            <div class="filter-group">
+              <label>Search</label>
+              <input type="text" id="slaSearch_sec3" class="filter-input" placeholder="Ticket #, Subject, Client..." onkeyup="applySlaSectionFilters('sec3')" style="width: 185px;">
+            </div>
+            <div class="filter-group">
+              <label>Assignee</label>
+              <div class="custom-select" style="width: 185px;">
+                <div class="select-btn filter-input" onclick="toggleDropdown('slaAssigneeDropdown_sec3')"><span id="slaAssigneeLabel_sec3">All Assignees</span> ▼</div>
+                <div class="select-dropdown" id="slaAssigneeDropdown_sec3"></div>
+              </div>
+            </div>
+            <div class="filter-group">
+              <label>Priority</label>
+              <div class="custom-select" style="width: 165px;">
+                <div class="select-btn filter-input" onclick="toggleDropdown('slaPriorityDropdown_sec3')"><span id="slaPriorityLabel_sec3">All Priorities</span> ▼</div>
+                <div class="select-dropdown" id="slaPriorityDropdown_sec3"></div>
+              </div>
+            </div>
+            <div class="btn-group" style="margin-left: auto; align-items: center;">
+              <button class="btn-action btn-clear" onclick="clearSlaSectionFilters('sec3')">Clear</button>
+              <button class="btn-action btn-export" onclick="exportSlaSectionToCSV('sec3')">Export CSV</button>
+            </div>
+          </div>
+          <div class="sla-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Subject</th>
+                  <th>Client Name</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Assignee</th>
+                  <th>Created Date</th>
+                  <th>Customer Responded Time</th>
+                  <th>Agent Responded Time</th>
+                  <th>Silence Duration</th>
+                </tr>
+              </thead>
+              <tbody id="slaBody_sec3"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+
+  </div> <!-- END SECURE APP WRAPPER -->
+
+  <div id="appFooter"></div>
+
+  <script>window.PAGE_ID = 'portal';</script>
+  <script src="./shared.js"></script>
+  <script>
+    window.addEventListener('hashchange', function() {
+      const view = window.location.hash.replace('#', '') || 'dashboard';
+      navigateTo(view, null, null, true);
+    });
+
+    function navigateTo(viewName, filterType = null, filterValue = null, skipHistory = false) {
+      if (viewName === 'critical') {
+        window.location.href = getRouteUrl('critical');
+        return;
+      }
+      if (viewName === 'executive') {
+        openExecutivePage();
+        return;
+      }
+      if (viewName === 'analytics') {
+        window.location.href = getRouteUrl('analytics');
+        return;
+      }
+
+      sessionStorage.setItem('sandbox_current_view', viewName);
+
+      if (!skipHistory) {
+        const newHash = viewName === 'dashboard' ? '' : `#${viewName}`;
+        if (window.location.hash !== newHash) {
+          if (newHash === '') window.history.pushState('', document.title, window.location.pathname + window.location.search);
+          else window.history.pushState(null, null, newHash);
+        }
+      }
+
+      document.querySelectorAll('.app-subview').forEach(el => el.style.display = 'none');
+      const targetView = document.getElementById(`view-${viewName}`);
+      if (targetView) targetView.style.display = 'block';
+
+      document.getElementById('globalBackBtn').style.display = viewName === 'dashboard' ? 'none' : 'inline-flex';
+      document.getElementById('backToAgentsBtn').style.display = 'none';
+      document.getElementById('backToSupportBtn').style.display = viewName === 'sla' ? 'inline-flex' : 'none';
+      document.getElementById('lastUpdatedText').style.display = viewName === 'dashboard' ? 'block' : 'none';
+      document.getElementById('agentHeaderInfo').style.display = 'none';
+
+      const titleEl = document.getElementById('headerTitleText');
+      if (viewName === 'dashboard') { titleEl.textContent = 'Support Portal'; renderMainDashboard(); }
+      if (viewName === 'reports') { titleEl.textContent = 'Reports Dashboard'; initReportsView(); }
+      if (viewName === 'agents') { titleEl.textContent = 'Support Agents'; showAgentsList(); }
+      if (viewName === 'tickets') { initTicketsView(filterType, filterValue); }
+      if (viewName === 'admin') { titleEl.textContent = 'Admin Console'; renderAdminView(); }
+      if (viewName === 'ai-search') { titleEl.textContent = 'AI Search'; document.getElementById('aiSearchInput').focus(); }
+      if (viewName === 'anomaly') { titleEl.textContent = 'Anomaly Engine'; initAnomalyView(); }
+      if (viewName === 'sla') { titleEl.textContent = 'Support SLA Monitor'; initSlaView(); }
+    }
+
+    window.initPageSpecificPlugins = function() {
+      flatpickr("#agentDateStart", { dateFormat: "Y-m-d", onChange: applyAgentFilters, disableMobile: true });
+      flatpickr("#agentDateEnd", { dateFormat: "Y-m-d", onChange: applyAgentFilters, disableMobile: true });
+      flatpickr("#ticketsDateStart", { dateFormat: "Y-m-d", onChange: applyTicketsFilters, disableMobile: true });
+      flatpickr("#ticketsDateEnd", { dateFormat: "Y-m-d", onChange: applyTicketsFilters, disableMobile: true });
+      flatpickr("#reportsDateStart", { dateFormat: "Y-m-d", onChange: renderReportsView, disableMobile: true });
+      flatpickr("#reportsDateEnd", { dateFormat: "Y-m-d", onChange: renderReportsView, disableMobile: true });
+    };
+
+    window.onPageBoot = function() {
+      let initialView = window.location.hash.replace('#', '');
+      if (!['reports', 'agents', 'tickets', 'admin', 'ai-search', 'anomaly', 'sla'].includes(initialView)) {
+        initialView = sessionStorage.getItem('sandbox_current_view') || 'dashboard';
+      }
+      if (!['dashboard', 'reports', 'agents', 'tickets', 'admin', 'ai-search', 'anomaly', 'sla'].includes(initialView)) {
+        initialView = 'dashboard';
+      }
+      navigateTo(initialView, null, null, true);
+    };
+
+    window.onGlobalDataReady = function() {
+      const currentView = sessionStorage.getItem('sandbox_current_view') || 'dashboard';
+      const classicEl = document.getElementById('dashboardClassicContainer');
+      if (currentView === 'dashboard') {
+        if (classicEl) classicEl.style.display = 'block';
+        renderMainDashboard();
+      }
+      else if (currentView === 'reports') initReportsView();
+      else if (currentView === 'agents') showAgentsList();
+      else if (currentView === 'tickets') initTicketsView(state.tickets.filterType, state.tickets.filterValue);
+      else if (currentView === 'admin') renderAdminView();
+      else if (currentView === 'anomaly') initAnomalyView();
+      else if (currentView === 'sla') initSlaView();
+    };
+
+    window.onGlobalDataError = function(err) {
+      const classicEl = document.getElementById('dashboardClassicContainer');
+      if (classicEl) {
+        classicEl.style.display = 'block';
+        classicEl.innerHTML = `<div class="glass-panel" style="padding:30px; text-align:center; color:#FF3B30;">Error: ${err.message}</div>`;
+      }
+    };
+
+    function renderMainDashboard() {
+      const container = document.getElementById('dashboardClassicContainer');
+      if (!window.allGlobalTickets || window.allGlobalTickets.length === 0) return;
+
+      const today = getETMidnightForOffset(0); const yesterday = getETMidnightForOffset(-1); const last7Days = getETMidnightForOffset(-7); const last30Days = getETMidnightForOffset(-30);
+      const weekdayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date());
+      const daysMap = { 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 };
+      const currentWeek = getETMidnightForOffset(-daysMap[weekdayFmt]); const lastWeekStart = getETMidnightForOffset(-daysMap[weekdayFmt] - 7);
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit'}).formatToParts(new Date());
+      const curY = parseInt(parts.find(p=>p.type==='year').value, 10); const curM = parseInt(parts.find(p=>p.type==='month').value, 10);
+      const currentMonth = getMidnightET(curY, curM, 1); const lastMonthStart = getMidnightET(curM === 1 ? curY - 1 : curY, curM === 1 ? 12 : curM - 1, 1);
+
+      const timeCounts = { today: 0, yesterday: 0, last7: 0, currentWeek: 0, lastWeek: 0, last30: 0, currentMonth: 0, lastMonth: 0 };
+      const stats = { today: { total: 0, open: 0, closed: 0 }, yesterday: { total: 0, open: 0, closed: 0 }, currentWeek: { total: 0, open: 0, closed: 0 }, lastWeek: { total: 0, open: 0, closed: 0 }, last7: { total: 0, open: 0, closed: 0 }, currentMonth: { total: 0, open: 0, closed: 0 }, lastMonth: { total: 0, open: 0, closed: 0 }, last30: { total: 0, open: 0, closed: 0 } };
+      const deptCounts = {}; const priorityCounts = {};
+
+      window.allGlobalTickets.forEach(t => {
+        const tDate = new Date(t.createdTime); const closedDate = t.closedTime ? new Date(t.closedTime) : null;
+        const isClosed = (t.status || '').toLowerCase().includes('close');
+        
+        const incC = (k) => { stats[k].total++; if (!isClosed) { stats[k].open++; timeCounts[k]++; } };
+        if (tDate >= today) incC('today'); if (tDate >= yesterday && tDate < today) incC('yesterday'); if (tDate >= last7Days) incC('last7'); if (tDate >= currentWeek) incC('currentWeek'); if (tDate >= lastWeekStart && tDate < currentWeek) incC('lastWeek'); if (tDate >= last30Days) incC('last30'); if (tDate >= currentMonth) incC('currentMonth'); if (tDate >= lastMonthStart && tDate < currentMonth) incC('lastMonth');
+        const incCl = (k) => { stats[k].closed++; };
+        if (isClosed && closedDate) {
+          if (closedDate >= today) incCl('today'); if (closedDate >= yesterday && closedDate < today) incCl('yesterday'); if (closedDate >= last7Days) incCl('last7'); if (closedDate >= currentWeek) incCl('currentWeek'); if (closedDate >= lastWeekStart && closedDate < currentWeek) incCl('lastWeek'); if (closedDate >= last30Days) incCl('last30'); if (closedDate >= currentMonth) incCl('currentMonth'); if (closedDate >= lastMonthStart && closedDate < currentMonth) incCl('lastMonth');
+        }
+        if (!isClosed) {
+          const dName = t.department ? t.department.name : 'General'; deptCounts[dName] = (deptCounts[dName] || 0) + 1;
+          const p = t.priority || 'None'; priorityCounts[p] = (priorityCounts[p] || 0) + 1;
+        }
+      });
+
+      const openLength = window.allGlobalTickets.filter(t => !((t.status || '').toLowerCase().includes('close'))).length;
+      const card = (title, filter, sObj) => `<div onclick="navigateTo('tickets', 'timeframe', '${filter}')" class="metric-card glass-panel"><h3>${title}</h3><p>${sObj.total}</p><div class="stats-subtext"><span class="stats-open">Open: ${sObj.open}</span> &nbsp;|&nbsp; <span class="stats-closed">Closed: ${sObj.closed}</span></div></div>`;
+
+      let html = `<div class="dashboard-grid animate-in delay-1" style="margin-bottom: 30px;"><div onclick="navigateTo('tickets', 'all', 'all')" class="metric-card glass-panel total-card"><h3>Total Open Tickets</h3><p>${openLength}</p></div></div>
+        <div class="section-title animate-in delay-1">Ticket Volumes (Open Only)</div>
+        <div class="dashboard-grid animate-in delay-2" style="margin-bottom: 30px;">
+          <div onclick="navigateTo('tickets','timeframe','today')" class="metric-card glass-panel"><h3>Today</h3><p>${timeCounts.today}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','yesterday')" class="metric-card glass-panel"><h3>Yesterday</h3><p>${timeCounts.yesterday}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','currentWeek')" class="metric-card glass-panel"><h3>This Week</h3><p>${timeCounts.currentWeek}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','lastWeek')" class="metric-card glass-panel"><h3>Last Week</h3><p>${timeCounts.lastWeek}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','last7')" class="metric-card glass-panel"><h3>Last 7 Days</h3><p>${timeCounts.last7}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','currentMonth')" class="metric-card glass-panel"><h3>This Month</h3><p>${timeCounts.currentMonth}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','lastMonth')" class="metric-card glass-panel"><h3>Last Month</h3><p>${timeCounts.lastMonth}</p></div>
+          <div onclick="navigateTo('tickets','timeframe','last30')" class="metric-card glass-panel"><h3>Last 30 Days</h3><p>${timeCounts.last30}</p></div>
+        </div>
+        <div class="section-title animate-in delay-1">Ticket Stats (All Open & Closed)</div>
+        <div class="dashboard-grid animate-in delay-2">
+          ${card('Today','today',stats.today)} ${card('Yesterday','yesterday',stats.yesterday)} ${card('This Week','currentWeek',stats.currentWeek)} ${card('Last Week','lastWeek',stats.lastWeek)}
+          ${card('Last 7 Days','last7',stats.last7)} ${card('This Month','currentMonth',stats.currentMonth)} ${card('Last Month','lastMonth',stats.lastMonth)} ${card('Last 30 Days','last30',stats.last30)}
+        </div>
+        <div class="section-title animate-in delay-2">Open Tickets By Priority</div><div class="dashboard-grid animate-in delay-3">`;
+      
+      Object.entries(priorityCounts).forEach(([priority, count]) => {
+        if (count > 0) {
+          let bg = '#94a3b8'; let tc = '#ffffff'; const p = priority.toLowerCase();
+          if (p.includes('low')) { bg = '#34C759'; tc = '#1d1d1f'; } else if (p.includes('medium')) { bg = '#FFCC00'; tc = '#1d1d1f'; } else if (p.includes('high')) { bg = '#FF9500'; tc = '#ffffff'; } else if (p.includes('urgent')) { bg = '#FF3B30'; tc = '#ffffff'; } else if (p.includes('critical')) { bg = '#FF3B30'; tc = '#ffffff'; } 
+          html += `<div onclick="navigateTo('tickets', 'priority', '${encodeURIComponent(priority)}')" class="metric-card glass-panel"><div><span class="priority-badge" style="background-color:${bg}; color:${tc};">${priority}</span></div><p>${count}</p></div>`;
+        }
+      });
+      html += `</div><div class="section-title animate-in delay-3">Open Tickets By Department</div><div class="dashboard-grid animate-in delay-3" style="margin-bottom: 20px;">`;
+      Object.entries(deptCounts).forEach(([dept, count]) => { html += `<div onclick="navigateTo('tickets', 'department', '${encodeURIComponent(dept)}')" class="metric-card glass-panel"><h3>${dept}</h3><p>${count}</p></div>`; });
+      container.innerHTML = html + `</div>`;
+    }
+
+
+    function initReportsView() {
+      let cData = state.reports.isHistoryMode ? state.reports.historyData : window.allGlobalTickets;
+      populateReportsDropdowns(cData || []);
+      renderReportsView();
+    }
+
+    function populateReportsDropdowns(baseData) {
+      const ag = new Set(); const st = new Set(); const clss = new Set();
+      baseData.forEach(t => { 
+        ag.add(t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned'); 
+        st.add(t.status || '-'); 
+        clss.add(t.classification || '-');
+      });
+      const fill = (id, set, fn) => { 
+        const el = document.getElementById(id); el.innerHTML = ''; 
+        Array.from(set).sort().forEach(v => { el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="${fn}()"> ${v}</label>`; }); 
+      };
+      fill('reportsAssigneeDropdown', ag, 'renderReportsView'); 
+      fill('reportsStatusDropdown', st, 'renderReportsView');
+      fill('reportsClassDropdown', clss, 'renderReportsView');
+    }
+
+    async function fetchHistoricalData() {
+      if (state.reports.historyData.length > 0) return;
+      document.getElementById('reportsLoadingIndicator').style.display = 'inline-block';
+      try {
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
+        const res = await fetch(url); const text = await res.text();
+        const jsonString = text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1);
+        const data = JSON.parse(jsonString);
+        const getV = (row, idx) => (row.c && row.c[idx] && row.c[idx].v) ? row.c[idx].v : null;
+        state.reports.historyData = data.table.rows.map(row => ({
+          id: getV(row, 0), ticketNumber: getV(row, 1), subject: getV(row, 2), department: { name: getV(row, 3) }, 
+          assignee: { fullName: getV(row, 4), firstName: '', lastName: '' }, 
+          status: getV(row, 5), priority: getV(row, 6), createdTime: getV(row, 7), closedTime: getV(row, 8), resolutionTime: getV(row, 9), modifiedTime: getV(row, 10), classification: getV(row, 12) || 'N/A', module: 'N/A'
+        }));
+      } catch (err) { alert("Failed to load historical data."); }
+      finally { document.getElementById('reportsLoadingIndicator').style.display = 'none'; }
+    }
+    
+    async function handleReportsToggle() {
+      state.reports.isHistoryMode = document.getElementById('reportsHistoryToggle').checked;
+      state.reports.activePriority = null;
+      document.getElementById('reportsCardsTitle').innerText = state.reports.isHistoryMode ? "Global Priority Distribution (Last 90 Days)" : "Global Priority Distribution (Open Tickets)";
+      if (state.reports.isHistoryMode) await fetchHistoricalData();
+      initReportsView();
+    }
+
+    function setReportsFilter(type, value, labelText) {
+      if(type === 'department') {
+        state.reports.departmentFilter = value;
+        document.getElementById('reportsDeptLabel').innerText = labelText;
+      } else if (type === 'timeframe') {
+        state.reports.timeframeFilter = value;
+        document.getElementById('reportsTimeLabel').innerText = labelText;
+      }
+      document.querySelectorAll('.select-dropdown').forEach(el => el.classList.remove('active'));
+      
+      let cData = state.reports.isHistoryMode ? state.reports.historyData : window.allGlobalTickets;
+      if (state.reports.departmentFilter !== 'All') cData = cData.filter(t => (t.department ? t.department.name || '' : '').toLowerCase().includes(state.reports.departmentFilter.toLowerCase()));
+      if (state.reports.timeframeFilter !== 'All') {
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - parseInt(state.reports.timeframeFilter, 10));
+        cData = cData.filter(t => { const ref = t.agentRespondedTime || t.modifiedTime || t.createdTime; return ref ? new Date(ref) < cutoff : false; });
+      }
+      if (!state.reports.isHistoryMode) cData = cData.filter(t => !(t.status || '').toLowerCase().includes('close'));
+      populateReportsDropdowns(cData);
+
+      renderReportsView();
+    }
+
+    function clearReportsLocalFilters() {
+      document.getElementById('reportsSearchText').value = '';
+      document.getElementById('reportsDateStart')._flatpickr.clear();
+      document.getElementById('reportsDateEnd')._flatpickr.clear();
+      document.querySelectorAll('#reportsAssigneeDropdown input, #reportsStatusDropdown input, #reportsClassDropdown input').forEach(c=>c.checked=false);
+      renderReportsView();
+    }
+    
+    function renderReportsView() {
+      const deptFilter = state.reports.departmentFilter;
+      const timeFilter = state.reports.timeframeFilter;
+      let cData = state.reports.isHistoryMode ? state.reports.historyData : window.allGlobalTickets;
+      if (!cData || cData.length === 0) return;
+
+      if (deptFilter !== 'All') cData = cData.filter(t => (t.department ? t.department.name || '' : '').toLowerCase().includes(deptFilter.toLowerCase()));
+      if (timeFilter !== 'All') {
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - parseInt(timeFilter, 10));
+        cData = cData.filter(t => { const ref = t.agentRespondedTime || t.modifiedTime || t.createdTime; return ref ? new Date(ref) < cutoff : false; });
+      }
+      if (!state.reports.isHistoryMode) cData = cData.filter(t => !(t.status || '').toLowerCase().includes('close'));
+
+      const sA = Array.from(document.querySelectorAll('#reportsAssigneeDropdown input:checked')).map(c=>c.value);
+      const sS = Array.from(document.querySelectorAll('#reportsStatusDropdown input:checked')).map(c=>c.value);
+      const sC = Array.from(document.querySelectorAll('#reportsClassDropdown input:checked')).map(c=>c.value);
+      
+      document.getElementById('reportsAssigneeLabel').innerText = sA.length ? `${sA.length} Selected` : 'All Assignees';
+      document.getElementById('reportsStatusLabel').innerText = sS.length ? `${sS.length} Selected` : 'All Statuses';
+      document.getElementById('reportsClassLabel').innerText = sC.length ? `${sC.length} Selected` : 'All Classes';
+      
+      const searchTxt = (document.getElementById('reportsSearchText').value || '').toLowerCase();
+      const dS = document.getElementById('reportsDateStart').value;
+      const dE = document.getElementById('reportsDateEnd').value;
+
+      cData = cData.filter(t => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const stat = t.status || '-';
+        const cls = t.classification || '-';
+        const subj = (t.subject || '').toLowerCase();
+        const tNum = (t.ticketNumber || '').toLowerCase();
+        const cD = new Date(t.createdTime);
+        
+        let pD = true;
+        if(dS){ const [y,m,d]=dS.split('-'); pD = pD && (cD >= getMidnightET(y,m,d)); }
+        if(dE){ const [y,m,d]=dE.split('-'); pD = pD && (cD <= new Date(getMidnightET(y,m,d).getTime()+86399999)); }
+
+        return (searchTxt === '' || subj.includes(searchTxt) || tNum.includes(searchTxt)) &&
+               (sA.length === 0 || sA.includes(asn)) &&
+               (sS.length === 0 || sS.includes(stat)) &&
+               (sC.length === 0 || sC.includes(cls)) && pD;
+      });
+
+      state.reports.currentFiltered = cData;
+
+      const pCounts = { "Critical": 0, "Urgent": 0, "High": 0, "Medium": 0, "Low": 0, "None": 0 };
+      cData.forEach(t => { const prio = t.priority ? t.priority.toLowerCase() : 'none';
+        if(prio.includes('critical')) pCounts.Critical++; else if(prio.includes('urgent')) pCounts.Urgent++; else if(prio.includes('high')) pCounts.High++; else if(prio.includes('medium')) pCounts.Medium++; else if(prio.includes('low')) pCounts.Low++; else pCounts.None++;
+      });
+
+      let pHT = ''; const clrs = { "Critical": "#FF3B30", "Urgent": "#FF3B30", "High": "#FF9500", "Medium": "#FFCC00", "Low": "#34C759", "None": "#94a3b8" };
+      Object.entries(pCounts).forEach(([p, c]) => {
+        if(c > 0 || p !== "None") {
+          const act = state.reports.activePriority === p ? 'active-filter' : '';
+          pHT += `<div class="metric-card glass-panel ${act}" onclick="state.reports.activePriority=(state.reports.activePriority==='${p}'?null:'${p}'); renderReportsView();"><div><span class="priority-badge" style="background-color:${clrs[p]}; color:${(p==='Medium'||p==='Low'||p==='None')?'#1d1d1f':'#fff'};">${p}</span></div><p>${c}</p></div>`;
+        }
+      });
+      document.getElementById('reportsPriorityCardsContainer').innerHTML = pHT;
+
+      let tableData = cData;
+      if (state.reports.activePriority) {
+        document.getElementById('reportsFilterSubtext').innerText = `(Filtered by ${state.reports.activePriority})`;
+        tableData = tableData.filter(t => { const pt = t.priority ? t.priority.toLowerCase() : 'none'; return state.reports.activePriority === "None" ? pt === 'none' : pt.includes(state.reports.activePriority.toLowerCase()); });
+      } else { document.getElementById('reportsFilterSubtext').innerText = ""; }
+
+      document.getElementById('reportsTotalCount').innerText = tableData.length;
+
+      const colsToRender = state.reports.isHistoryMode ? state.reports.selectedCols : state.reports.selectedCols.filter(c => c !== 'col_closed' && c !== 'col_resolution');
+      
+      document.getElementById('reportsTableHeader').innerHTML = `<tr>${colsToRender.map(c => renderColHeader(c)).join('')}</tr>`;
+      
+      const tb = document.getElementById('reportsTableBody'); tb.innerHTML = '';
+      if(tableData.length === 0) { tb.innerHTML = `<tr><td colspan="${colsToRender.length}" style="text-align:center; padding:40px;">No tickets match.</td></tr>`; return; }
+      
+      tableData.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = colsToRender.map(c => renderColData(c, t)).join('');
+        tb.appendChild(tr);
+      });
+    }
+
+    function exportReportsToCSV() {
+      let exportData = state.reports.currentFiltered;
+      if (state.reports.activePriority) {
+        exportData = exportData.filter(t => { const pt = t.priority ? t.priority.toLowerCase() : 'none'; return state.reports.activePriority === "None" ? pt === 'none' : pt.includes(state.reports.activePriority.toLowerCase()); });
+      }
+      const colsToRender = state.reports.isHistoryMode ? state.reports.selectedCols : state.reports.selectedCols.filter(c => c !== 'col_closed' && c !== 'col_resolution');
+      unifiedExportCSV(`Reports_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`, exportData, colsToRender);
+    }
+
+
+    function showAgentsList() {
+      document.getElementById('agentsListView').style.display = 'block'; document.getElementById('agentDetailsView').style.display = 'none';
+      document.getElementById('globalBackBtn').style.display = 'inline-flex'; document.getElementById('backToAgentsBtn').style.display = 'none';
+      document.getElementById('headerTitleText').textContent = 'Support Agents'; document.getElementById('agentHeaderInfo').style.display = 'none';
+      
+      state.agents.map = {};
+      window.allGlobalTickets.forEach(t => {
+        if (t.assignee && t.assignee.id) {
+          const aId = t.assignee.id;
+          if (!state.agents.map[aId]) state.agents.map[aId] = { id: aId, firstName: t.assignee.firstName || '', lastName: t.assignee.lastName || '', email: t.assignee.email || 'N/A', department: t.department ? t.department.name : 'General', openTickets: 0 };
+          if (!(t.status || '').toLowerCase().includes('clos')) state.agents.map[aId].openTickets++;
+        }
+      });
+      const sorted = Object.values(state.agents.map).sort((a, b) => b.openTickets - a.openTickets);
+      const tb = document.getElementById('agentsTableBody'); tb.innerHTML = '';
+      if(sorted.length === 0) { tb.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:40px;">No agents found.</td></tr>`; return; }
+      
+      sorted.forEach((ag, i) => {
+        const tr = document.createElement('tr'); tr.className='animate-in'; tr.style.animationDelay=`${0.05*i}s`;
+        tr.innerHTML = `<td><strong>${ag.firstName} ${ag.lastName}</strong></td><td>${ag.email}</td><td><span style="color:var(--accent); font-weight:700;">${ag.openTickets}</span></td><td><button class="btn-view" onclick="openAgentDetails('${ag.id}')">View Details</button></td>`;
+        tb.appendChild(tr);
+      });
+    }
+
+    function openAgentDetails(aId) {
+      const ag = state.agents.map[aId]; if(!ag) return;
+      document.getElementById('agentsListView').style.display = 'none'; document.getElementById('agentDetailsView').style.display = 'block';
+      document.getElementById('globalBackBtn').style.display = 'none'; document.getElementById('backToAgentsBtn').style.display = 'inline-flex';
+      document.getElementById('headerTitleText').textContent = `${ag.firstName} ${ag.lastName}`;
+      const hInfo = document.getElementById('agentHeaderInfo'); hInfo.style.display = 'flex';
+      hInfo.innerHTML = `<span>✉️ ${ag.email}</span> | <span>🏢 ${ag.department}</span> | <span style="color:#34C759;">● Active</span>`;
+
+      state.agents.currentId = aId;
+      state.agents.currentTickets = window.allGlobalTickets.filter(t => t.assignee && t.assignee.id === aId);
+      state.agents.filteredTickets = [...state.agents.currentTickets];
+      calcAgentKPIs(); populateAgentDropdowns(); renderAgentTable();
+    }
+    
+    function calcAgentKPIs() {
+      const today = getETMidnightForOffset(0); const yesterday = getETMidnightForOffset(-1);
+      const currentWeek = getETMidnightForOffset(-{ 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 }[new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date())]);
+      const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit'}).formatToParts(new Date());
+      const currentMonth = getMidnightET(parseInt(p.find(x=>x.type==='year').value,10), parseInt(p.find(x=>x.type==='month').value,10), 1);
+      
+      const s = { todayOpen: 0, yest: {t:0,o:0,c:0}, wk: {t:0,o:0,c:0}, mo: {t:0,o:0,c:0} };
+      const pC = { "Critical": 0, "Urgent": 0, "High": 0, "Medium": 0, "Low": 0 };
+
+      state.agents.currentTickets.forEach(t => {
+        const d = new Date(t.createdTime); const isC = (t.status || '').toLowerCase().includes('close');
+        if (!isC) { const pr = (t.priority||'').toLowerCase(); if(pr.includes('critical')) pC.Critical++; else if(pr.includes('urgent')) pC.Urgent++; else if(pr.includes('high')) pC.High++; else if(pr.includes('medium')) pC.Medium++; else if(pr.includes('low')) pC.Low++; }
+        const i = (o) => { o.t++; if(isC) o.c++; else o.o++; };
+        if (d >= today && !isC) s.todayOpen++; if (d >= yesterday && d < today) i(s.yest); if (d >= currentWeek) i(s.wk); if (d >= currentMonth) i(s.mo);
+      });
+      const cH = (tl, ob) => `<div class="metric-card glass-panel"><h3>${tl}</h3><p>${ob.t}</p><div class="stats-subtext"><span class="stats-open">Open: ${ob.o}</span> &nbsp;|&nbsp; <span class="stats-closed">Closed: ${ob.c}</span></div></div>`;
+      document.getElementById('agentStatsCards').innerHTML = `<div class="metric-card glass-panel" style="border-color:var(--accent);"><h3>Open Today</h3><p style="color:var(--accent);">${s.todayOpen}</p></div>` + cH('Yesterday', s.yest) + cH('This Week', s.wk) + cH('This Month', s.mo);
+      
+      let pH = ''; const clrs = { "Critical": "#FF3B30", "Urgent": "#FF3B30", "High": "#FF9500", "Medium": "#FFCC00", "Low": "#34C759" };
+      Object.entries(pC).forEach(([pr, ct]) => { pH += `<div class="metric-card glass-panel"><div><span class="priority-badge" style="background-color:${clrs[pr]}; color:${(pr==='Medium'||pr==='Low'||pr==='Urgent')?'#1d1d1f':'#fff'};">${pr}</span></div><p>${ct}</p></div>`; });
+      document.getElementById('agentPriorityCards').innerHTML = pH;
+    }
+    
+    function populateAgentDropdowns() {
+      const st = new Set(); const pr = new Set(); const clss = new Set();
+      state.agents.currentTickets.forEach(t => { st.add(t.status || '-'); pr.add(t.priority || '-'); clss.add(t.classification || '-'); });
+      const fill = (id, set) => { const el = document.getElementById(id); el.innerHTML = ''; Array.from(set).sort().forEach(v => { el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="applyAgentFilters()"> ${v}</label>`; }); };
+      fill('agentStatusDropdown', st); fill('agentPriorityDropdown', pr); fill('agentClassDropdown', clss);
+    }
+    
+    function applyAgentFilters() {
+      const sS = Array.from(document.querySelectorAll('#agentStatusDropdown input:checked')).map(c=>c.value);
+      const sP = Array.from(document.querySelectorAll('#agentPriorityDropdown input:checked')).map(c=>c.value);
+      const sC = Array.from(document.querySelectorAll('#agentClassDropdown input:checked')).map(c=>c.value);
+      
+      document.getElementById('agentStatusLabel').innerText = sS.length ? `${sS.length} Selected` : 'All Statuses';
+      document.getElementById('agentPriorityLabel').innerText = sP.length ? `${sP.length} Selected` : 'All Priorities';
+      document.getElementById('agentClassLabel').innerText = sC.length ? `${sC.length} Selected` : 'All Classes';
+      
+      const txt = document.getElementById('agentSearchText').value.toLowerCase();
+      const dS = document.getElementById('agentDateStart').value; const dE = document.getElementById('agentDateEnd').value;
+      
+      state.agents.filteredTickets = state.agents.currentTickets.filter(t => {
+        const cD = new Date(t.createdTime); let pD = true;
+        if(dS){ const [y,m,d]=dS.split('-'); pD = pD && (cD >= getMidnightET(y,m,d)); }
+        if(dE){ const [y,m,d]=dE.split('-'); pD = pD && (cD <= new Date(getMidnightET(y,m,d).getTime()+86399999)); }
+        return (sS.length===0 || sS.includes(t.status||'-')) && (sP.length===0 || sP.includes(t.priority||'-')) && (sC.length===0 || sC.includes(t.classification||'-')) && (txt==='' || (t.subject||'').toLowerCase().includes(txt) || (t.ticketNumber||'').toLowerCase().includes(txt)) && pD;
+      });
+      renderAgentTable();
+    }
+    
+    function clearAgentFilters() { document.getElementById('agentSearchText').value = ''; document.getElementById('agentDateStart')._flatpickr.clear(); document.getElementById('agentDateEnd')._flatpickr.clear(); document.querySelectorAll('#agentStatusDropdown input, #agentPriorityDropdown input, #agentClassDropdown input').forEach(c=>c.checked=false); applyAgentFilters(); }
+    
+    function renderAgentTable() {
+      document.getElementById('agentsTableHeader').innerHTML = `<tr>${state.agents.selectedCols.map(c => renderColHeader(c)).join('')}</tr>`;
+      const tb = document.getElementById('agentTicketsTableBody'); tb.innerHTML = '';
+      if(state.agents.filteredTickets.length===0) { tb.innerHTML = `<tr><td colspan="${state.agents.selectedCols.length}" style="text-align:center; padding:40px;">No tickets match.</td></tr>`; return; }
+      state.agents.filteredTickets.forEach((t, i) => {
+        const tr = document.createElement('tr'); tr.className='animate-in'; tr.style.animationDelay=`${0.05*i}s`;
+        tr.innerHTML = state.agents.selectedCols.map(c => renderColData(c, t)).join('');
+        tb.appendChild(tr);
+      });
+    }
+
+
+    // Fix 2: Add Logic for Ticket View Roles
+    function setTicketsRoleFilter(role) {
+        state.tickets.roleFilter = role;
+        document.querySelectorAll('#ticketsRoleToggleGroup .role-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`btnRoleTickets${role}`).classList.add('active');
+        applyTicketsFilters();
+    }
+
+    function initTicketsView(filterType, filterValue) {
+      if (!filterType && sessionStorage.getItem('sandbox_tickets_ftype')) {
+          filterType = sessionStorage.getItem('sandbox_tickets_ftype');
+          filterValue = sessionStorage.getItem('sandbox_tickets_fval');
+      } else if (filterType) {
+          sessionStorage.setItem('sandbox_tickets_ftype', filterType);
+          sessionStorage.setItem('sandbox_tickets_fval', filterValue || '');
+      }
+      document.getElementById('btnDeptEmailPreview').style.display = 'none';
+      document.getElementById('btnSupportSla').style.display = 'none';
+      document.getElementById('ticketsRoleToggleGroup').style.display = 'none';
+      document.getElementById('headerTitleText').textContent = 'Loading Tickets...';
+      state.tickets.filterType = filterType; state.tickets.filterValue = filterValue;
+      
+      let baseT = window.allGlobalTickets.filter(t => !((t.status||'').toLowerCase().includes('clos')));
+      
+      if (filterType === 'missingFields') {
+          baseT = baseT.filter(t => {
+              const p = (t.priority || '').toLowerCase().trim();
+              const c = (t.classification || '').toLowerCase().trim();
+              const missingPriority = (p === '' || p === 'none' || p === '-' || p === 'null');
+              const missingClass = (c === '' || c === 'n/a' || c === '-' || c === 'null');
+              return missingPriority || missingClass;
+          });
+          document.getElementById('headerTitleText').textContent = `Missing Mandatory Fields`;
+      }
+      else if (filterType === 'priority') {
+          const val = decodeURIComponent(filterValue);
+          baseT = baseT.filter(t => t.priority === val);
+          document.getElementById('headerTitleText').textContent = `${val} Tickets`;
+      }
+      else if (filterType === 'department') {
+          const val = decodeURIComponent(filterValue);
+          baseT = baseT.filter(t => (t.department?t.department.name:'General') === val);
+          document.getElementById('headerTitleText').textContent = `${val} Tickets`;
+          
+          if (['Support', 'Services', 'Development'].includes(val)) {
+              document.getElementById('btnDeptEmailPreview').style.display = 'inline-flex';
+              window.currentEmailDept = val;
+          } else {
+              document.getElementById('btnDeptEmailPreview').style.display = 'none';
+          }
+          if (val === 'Support') {
+              document.getElementById('btnSupportSla').style.display = 'inline-flex';
+          }
+          
+          // Show Role toggle only for Development
+          if (val === 'Development') {
+              document.getElementById('ticketsRoleToggleGroup').style.display = 'flex';
+          } else {
+              document.getElementById('ticketsRoleToggleGroup').style.display = 'none';
+          }
+      }
+      else if (filterType === 'timeframe') {
+        const today = getETMidnightForOffset(0); const yesterday = getETMidnightForOffset(-1); const last7 = getETMidnightForOffset(-7); const last30 = getETMidnightForOffset(-30);
+        const cwOff = -{ 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 }[new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date())];
+        const cW = getETMidnightForOffset(cwOff); const lWS = getETMidnightForOffset(cwOff-7);
+        const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit'}).formatToParts(new Date());
+        const cM = getMidnightET(parseInt(p.find(x=>x.type==='year').value,10), parseInt(p.find(x=>x.type==='month').value,10), 1);
+        const lMS = getMidnightET(parseInt(p.find(x=>x.type==='year').value,10)+(parseInt(p.find(x=>x.type==='month').value,10)===1?-1:0), parseInt(p.find(x=>x.type==='month').value,10)===1?12:parseInt(p.find(x=>x.type==='month').value,10)-1, 1);
+        
+        baseT = baseT.filter(t => {
+          const d = new Date(t.createdTime);
+          if(filterValue==='today') return d>=today; if(filterValue==='yesterday') return d>=yesterday&&d<today; if(filterValue==='last7') return d>=last7;
+          if(filterValue==='currentWeek') return d>=cW; if(filterValue==='lastWeek') return d>=lWS&&d<cW; if(filterValue==='last30') return d>=last30;
+          if(filterValue==='currentMonth') return d>=cM; if(filterValue==='lastMonth') return d>=lMS&&d<cM; return true;
+        });
+        const ttls = { today: "Today's", yesterday: "Yesterday's", last7: "Last 7 Days", currentWeek: "This Week's", lastWeek: "Last Week's", last30: "Last 30 Days", currentMonth: "This Month's", lastMonth: "Last Month's" };
+        document.getElementById('headerTitleText').textContent = `${ttls[filterValue]||filterValue} Tickets`;
+      } else { document.getElementById('headerTitleText').textContent = 'All Tickets'; }
+      
+      state.tickets.activeTickets = baseT; state.tickets.currentFiltered = [...baseT];
+      populateTicketsDropdowns(); renderTicketsTable();
+    }
+    
+    function populateTicketsDropdowns() {
+      const cl = new Set(); const ag = new Set(); const pr = new Set(); const st = new Set(); const clss = new Set();
+      state.tickets.activeTickets.forEach(t => { cl.add(t.clientName||'-'); ag.add(t.assignee? (t.assignee.fullName || 'Unassigned') :'Unassigned'); pr.add(t.priority||'-'); st.add(t.status||'-'); clss.add(t.classification||'-'); });
+      const fill = (id, set) => { const el = document.getElementById(id); el.innerHTML = ''; Array.from(set).sort().forEach(v => { el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="applyTicketsFilters()"> ${v}</label>`; }); };
+      fill('ticketsClientDropdown', cl); fill('ticketsAssigneeDropdown', ag); fill('ticketsPriorityDropdown', pr); fill('ticketsStatusDropdown', st); fill('ticketsClassDropdown', clss);
+    }
+    
+    function applyTicketsFilters() {
+      const sC = Array.from(document.querySelectorAll('#ticketsClientDropdown input:checked')).map(c=>c.value); const sA = Array.from(document.querySelectorAll('#ticketsAssigneeDropdown input:checked')).map(c=>c.value);
+      const sP = Array.from(document.querySelectorAll('#ticketsPriorityDropdown input:checked')).map(c=>c.value); const sS = Array.from(document.querySelectorAll('#ticketsStatusDropdown input:checked')).map(c=>c.value);
+      const sCls = Array.from(document.querySelectorAll('#ticketsClassDropdown input:checked')).map(c=>c.value);
+      
+      document.getElementById('ticketsClientLabel').innerText = sC.length ? `${sC.length} Selected` : 'All Clients'; document.getElementById('ticketsAssigneeLabel').innerText = sA.length ? `${sA.length} Selected` : 'All Assignees';
+      document.getElementById('ticketsPriorityLabel').innerText = sP.length ? `${sP.length} Selected` : 'All Priorities'; document.getElementById('ticketsStatusLabel').innerText = sS.length ? `${sS.length} Selected` : 'All Statuses';
+      document.getElementById('ticketsClassLabel').innerText = sCls.length ? `${sCls.length} Selected` : 'All Classes';
+      
+      const dS = document.getElementById('ticketsDateStart').value; const dE = document.getElementById('ticketsDateEnd').value;
+      
+      state.tickets.currentFiltered = state.tickets.activeTickets.filter(t => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned'; const cD = new Date(t.createdTime); let pD = true;
+        if(dS){ const [y,m,d]=dS.split('-'); pD = pD && (cD >= getMidnightET(y,m,d)); }
+        if(dE){ const [y,m,d]=dE.split('-'); pD = pD && (cD <= new Date(getMidnightET(y,m,d).getTime()+86399999)); }
+        
+        // Filter by Role logic
+        let roleMatch = true;
+        if (state.tickets.roleFilter && state.tickets.roleFilter !== 'All') {
+            roleMatch = getRoleForAssignee(asn) === state.tickets.roleFilter;
+        }
+
+        return (sC.length===0 || sC.includes(t.clientName||'-')) && (sA.length===0 || sA.includes(asn)) && (sP.length===0 || sP.includes(t.priority||'-')) && (sS.length===0 || sS.includes(t.status||'-')) && (sCls.length===0 || sCls.includes(t.classification||'-')) && pD && roleMatch;
+      });
+      renderTicketsTable();
+    }
+
+    function clearTicketsFilters() { 
+        document.getElementById('ticketsDateStart')._flatpickr.clear(); 
+        document.getElementById('ticketsDateEnd')._flatpickr.clear(); 
+        document.querySelectorAll('#view-tickets .select-dropdown input').forEach(c=>c.checked=false); 
+        setTicketsRoleFilter('All');
+        applyTicketsFilters(); 
+    }
+    
+    function renderTicketsTable() {
+      document.getElementById('ticketsTotalCount').innerText = state.tickets.currentFiltered.length;
+
+      document.getElementById('ticketsTableHeader').innerHTML = `<tr>${state.tickets.selectedCols.map(c => renderColHeader(c)).join('')}</tr>`;
+      const tb = document.getElementById('ticketsTableBody'); tb.innerHTML = '';
+      if(state.tickets.currentFiltered.length===0) { tb.innerHTML = `<tr><td colspan="${state.tickets.selectedCols.length}" style="text-align:center; padding: 60px;">No tickets match.</td></tr>`; return; }
+      state.tickets.currentFiltered.forEach((t, i) => {
+        const tr = document.createElement('tr'); tr.className='animate-in'; tr.style.animationDelay=`${0.1+(i*0.02)}s`;
+        tr.innerHTML = state.tickets.selectedCols.map(c => renderColData(c, t)).join('');
+        tb.appendChild(tr);
+      });
+    }
+
+    function exportTicketsToCSV() {
+      unifiedExportCSV(`Tickets_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`, state.tickets.currentFiltered, state.tickets.selectedCols);
+    }
+
+
+    // Fix 2: Tag-based logic for Admin Dev Roles
+    function renderRoleTags(roleType) {
+        const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+        const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
+        const container = document.getElementById(containerId);
+        const list = roleType === 'dev' ? roles.dev : roles.qa;
+        
+        // Keep the input field
+        const input = container.querySelector('.tag-input');
+        
+        // Remove existing tags
+        container.querySelectorAll('.tag').forEach(el => el.remove());
+        
+        // Insert tags before input
+        list.forEach(name => {
+            const tag = document.createElement('div');
+            tag.className = 'tag';
+            tag.innerHTML = `${name} <span class="remove-tag" onclick="removeRoleTag('${roleType}', '${name}', event)">×</span>`;
+            container.insertBefore(tag, input);
+        });
+    }
+    
+    function removeRoleTag(roleType, nameToRemove, event) {
+        event.stopPropagation();
+        const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+        roles[roleType] = roles[roleType].filter(n => n !== nameToRemove);
+        localStorage.setItem('sandbox_dev_roles', JSON.stringify(roles));
+        renderRoleTags(roleType);
+        
+        // Re-render the dropdowns to remove the disabled state
+        renderAdminView();
+        
+        const statusEl = document.getElementById('roleSaveStatus');
+        statusEl.innerText = "Updated!";
+        statusEl.style.display = 'inline';
+        setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
+    }
+    
+    function addRoleTag(roleType, nameToAdd) {
+        const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+        
+        // Ensure it's not already in either list to prevent duplicates
+        if (roles.dev.includes(nameToAdd) || roles.qa.includes(nameToAdd)) return;
+        
+        roles[roleType].push(nameToAdd);
+        localStorage.setItem('sandbox_dev_roles', JSON.stringify(roles));
+        renderRoleTags(roleType);
+        
+        // Re-render the dropdowns to reflect the newly disabled item
+        renderAdminView();
+        
+        // Close dropdown
+        document.querySelectorAll('.tag-dropdown').forEach(el => el.classList.remove('active'));
+        
+        const statusEl = document.getElementById('roleSaveStatus');
+        statusEl.innerText = "Updated!";
+        statusEl.style.display = 'inline';
+        setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
+    }
+
+    function saveResolvedTime(ticketId, val) {
+      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
+      customResolvedTimes[ticketId] = val;
+      localStorage.setItem('sandbox_custom_resolved_times', JSON.stringify(customResolvedTimes));
+    }
+
+    function renderAdminView() {
+      // Setup dynamic Assignee Dropdowns for mapping
+      const allAgents = new Set();
+      window.allGlobalTickets.forEach(t => {
+          if (t.assignee && t.assignee.fullName) allAgents.add(t.assignee.fullName);
+      });
+      
+      const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+      const devDropdown = document.getElementById('adminDevDropdown');
+      const qaDropdown = document.getElementById('adminQaDropdown');
+      
+      devDropdown.innerHTML = '';
+      qaDropdown.innerHTML = '';
+      
+      Array.from(allAgents).sort().forEach(agent => {
+          const isSelectedDev = roles.dev.includes(agent);
+          const isSelectedQa = roles.qa.includes(agent);
+          const isTaken = isSelectedDev || isSelectedQa;
+          
+          devDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('dev', '${agent}')"`}>${agent} ${isSelectedDev ? '✓' : ''}</div>`;
+          qaDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('qa', '${agent}')"`}>${agent} ${isSelectedQa ? '✓' : ''}</div>`;
+      });
+      
+      renderRoleTags('dev');
+      renderRoleTags('qa');
+
+      // Rest of Admin View (Resolved Times)
+      const jan1 = new Date('2026-01-01T00:00:00');
+      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
+      let cData = window.allGlobalTickets.filter(t => {
+        const cD = new Date(t.createdTime);
+        if (cD < jan1) return false;
+        const pr = (t.priority || '').toLowerCase();
+        const su = (t.subject || '').toLowerCase();
+        return pr === 'critical' || su.includes('critical');
+      });
+      const tb = document.getElementById('adminTableBody'); tb.innerHTML = '';
+      if(cData.length === 0) { tb.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:40px;">No critical tickets found since Jan 1, 2026.</td></tr>`; return; }
+      
+      cData.forEach(t => {
+        const val = customResolvedTimes[t.id] || '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><strong>#${t.ticketNumber}</strong></td><td>${t.subject}</td><td>${t.priority || '-'} / ${t.status || '-'}</td>
+          <td><input type="text" class="filter-input" placeholder="e.g. Aug 15, 2026 10:30 AM" value="${val}" onchange="saveResolvedTime('${t.id}', this.value)" style="width:100%; max-width:300px;"></td>`;
+        tb.appendChild(tr);
+      });
+    }
+
+
+    async function runAiSearch(isReRender = false) {
+      const inputEl = document.getElementById('aiSearchInput');
+      const btnEl = document.getElementById('aiSearchBtn');
+      const loader = document.getElementById('aiSearchLoader');
+      const tableCont = document.getElementById('aiSearchTableContainer');
+      const controls = document.getElementById('aiSearchControls');
+      const tbody = document.getElementById('aiSearchTableBody');
+
+      if (isReRender) {
+          renderAiTable();
+          return;
+      }
+      
+      const query = inputEl.value.trim();
+      if(!query) return;
+
+      btnEl.disabled = true; inputEl.disabled = true; tableCont.style.display = 'none'; controls.style.display = 'none'; loader.style.display = 'block';
+
+      try {
+        const res = await fetch(PROXY_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ action: 'aiSearch', query: query }) });
+        const result = await res.json();
+        if (result.error) throw new Error(result.error);
+        
+        const payload = result.data || {};
+        if (payload.isConversational) {
+           tbody.innerHTML = `<tr><td colspan="${state.ai.selectedCols.length}" style="text-align:center; padding: 40px; color: var(--accent); font-weight: 600; font-size: 1.05rem;">💬 ${payload.message}</td></tr>`;
+           tableCont.style.display = 'block';
+           return;
+        }
+
+        state.ai.data = payload.data || [];
+        renderAiTable();
+        controls.style.display = 'flex'; tableCont.style.display = 'block';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="${state.ai.selectedCols.length}" style="color:#FF3B30; text-align:center; padding: 40px;">Error: ${err.message}</td></tr>`;
+        tableCont.style.display = 'block';
+      } finally {
+        loader.style.display = 'none'; btnEl.disabled = false; inputEl.disabled = false; inputEl.focus();
+      }
+    }
+
+    function renderAiTable() {
+       document.getElementById('aiSearchTableHeader').innerHTML = `<tr>${state.ai.selectedCols.map(c => renderColHeader(c)).join('')}</tr>`;
+       const tb = document.getElementById('aiSearchTableBody'); tb.innerHTML = '';
+       if(state.ai.data.length === 0) { tb.innerHTML = `<tr><td colspan="${state.ai.selectedCols.length}" style="text-align:center; padding: 40px;">No tickets match your query.</td></tr>`; return; }
+       state.ai.data.forEach(t => {
+           const tr = document.createElement('tr');
+           tr.innerHTML = state.ai.selectedCols.map(c => renderColData(c, t)).join('');
+           tb.appendChild(tr);
+       });
+    }
+
+    function exportAiToCSV() {
+       unifiedExportCSV(`AI_Search_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`, state.ai.data, state.ai.selectedCols);
+    }
+
+
+    function initAnomalyView() {
+      state.anomaly.data = [];
+      state.anomaly.filterType = 'All'; 
+      
+      const now = Date.now();
+      const clientTicketCounts24h = {};
+      let totalTicketsLast2h = 0;
+      
+      const criticalKeywords = ['system down', 'outage', 'emergency', 'payment failed'];
+
+      window.allGlobalTickets.forEach(t => {
+          const created = new Date(t.createdTime).getTime();
+          const modified = new Date(t.modifiedTime || t.createdTime).getTime();
+          const responded = t.agentRespondedTime ? new Date(t.agentRespondedTime).getTime() : now; 
+          
+          const subjDesc = ((t.subject || '') + ' ' + (t.description || '')).toLowerCase();
+          const prio = (t.priority || '').toLowerCase();
+          const statusLower = (t.status || '').toLowerCase();
+          const isClosed = statusLower.includes('clos');
+
+          if (now - created < 24 * 60 * 60 * 1000) {
+              const client = t.clientName || 'Unknown';
+              clientTicketCounts24h[client] = (clientTicketCounts24h[client] || 0) + 1;
+          }
+          if (now - created < 2 * 60 * 60 * 1000) {
+              totalTicketsLast2h++;
+          }
+
+          if (!isClosed) {
+              const hasKeyword = criticalKeywords.some(kw => (t.subject || '').toLowerCase().includes(kw));
+              if (hasKeyword && (prio === 'low' || prio === 'medium' || prio === 'normal' || prio === '-' || prio === 'none' || !prio)) {
+                  state.anomaly.data.push({ ticket: t, type: 'Priority Mismatch', reason: 'High-urgency keywords detected in low-priority ticket', level: 'critical' });
+              }
+
+              const bDaysSinceUpdate = getBusinessDaysSince(t.modifiedTime || t.createdTime);
+              let isNeglected = false;
+              let neglectedReason = '';
+
+              if (statusLower.includes('on-hold') || statusLower.includes('on hold')) {
+                  if (bDaysSinceUpdate > 30) { isNeglected = true; neglectedReason = `> 30 business days since activity (On-Hold)`; }
+              } else if (statusLower.includes('pending')) {
+                  if (bDaysSinceUpdate > 14) { isNeglected = true; neglectedReason = `> 14 business days since activity (Pending)`; }
+              } else if (statusLower.includes('review')) {
+                  if (bDaysSinceUpdate > 3) { isNeglected = true; neglectedReason = `> 3 business days since activity (Review)`; }
+              } else {
+                  if (bDaysSinceUpdate > 2) { isNeglected = true; neglectedReason = `> 2 business days since activity (${t.status || 'Open'})`; }
+              }
+
+              if (isNeglected) {
+                  state.anomaly.data.push({ ticket: t, type: 'Neglected Ticket', reason: neglectedReason, level: 'high' });
+              }
+          }
+
+          if (now - created < 7 * 24 * 60 * 60 * 1000) {
+              const isCriticalTicket = (prio === 'critical' || criticalKeywords.some(kw => subjDesc.includes(kw)));
+              if (isCriticalTicket) {
+                  const timeToResponseMins = (responded - created) / (1000 * 60);
+                  const currentlyUnassigned = !t.assignee || t.assignee.fullName === 'Unassigned';
+                  
+                  if (timeToResponseMins > 10) {
+                       state.anomaly.data.push({ ticket: t, type: 'SLA Breach (Critical)', reason: currentlyUnassigned ? 'Unassigned > 10m' : 'Assigned after 10m SLA breach', level: 'critical' });
+                  }
+              }
+          }
+      });
+
+      let spikeHtml = '';
+      Object.entries(clientTicketCounts24h).sort((a,b)=>b[1]-a[1]).forEach(([client, count]) => {
+           if (count >= 5) {
+                state.anomaly.data.push({ ticket: { id: 'N/A', ticketNumber: '-', subject: `Account Volume Spike` }, type: 'Ticket Volume Spike', reason: `${count} new tickets in 24h from ${client}`, level: 'warning' });
+                spikeHtml += `<div style="display:flex; justify-content:space-between; padding: 10px; background: var(--input-bg); border-radius: 8px;"><span>${client}</span><span style="font-weight:700; color:var(--accent);">${count} tickets</span></div>`;
+           }
+      });
+      if (totalTicketsLast2h >= 10) {
+           state.anomaly.data.push({ ticket: { id: 'N/A', ticketNumber: '-', subject: `Global Volume Spike` }, type: 'Global System Spike', reason: `${totalTicketsLast2h} total tickets created in last 2h`, level: 'critical' });
+      }
+
+      const spikeContainer = document.getElementById('anomalySpikeContainer');
+      spikeContainer.innerHTML = spikeHtml || `<div style="padding:15px; color:var(--text-muted); text-align:center;">No recent spikes detected.</div>`;
+
+      populateAnomalyDropdowns();
+      applyAnomalyFilters();
+    }
+
+    function populateAnomalyDropdowns() {
+        const dp = new Set();
+        state.anomaly.data.forEach(a => {
+            if (a.ticket.id !== 'N/A') dp.add(a.ticket.department ? a.ticket.department.name : 'General');
+        });
+        const el = document.getElementById('anomalyDeptDropdown');
+        el.innerHTML = '';
+        Array.from(dp).sort().forEach(v => {
+            el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="applyAnomalyFilters()"> ${v}</label>`;
+        });
+    }
+
+    function setAnomalyFilter(type) {
+        state.anomaly.filterType = type;
+        applyAnomalyFilters();
+    }
+
+    function applyAnomalyFilters() {
+        const sD = Array.from(document.querySelectorAll('#anomalyDeptDropdown input:checked')).map(c=>c.value);
+        document.getElementById('anomalyDeptLabel').innerText = sD.length ? `${sD.length} Selected` : 'All Departments';
+
+        let deptFiltered = state.anomaly.data.filter(a => {
+            if (a.ticket.id === 'N/A') return true; 
+            const dept = a.ticket.department ? a.ticket.department.name : 'General';
+            return sD.length === 0 || sD.includes(dept);
+        });
+
+        const mismatchCount = deptFiltered.filter(a => a.type === 'Priority Mismatch').length;
+        const neglectedCount = deptFiltered.filter(a => a.type === 'Neglected Ticket').length;
+
+        const actAll = state.anomaly.filterType === 'All' ? 'border-color: var(--accent);' : '';
+        const actMis = state.anomaly.filterType === 'Priority Mismatch' ? 'border-color: var(--accent);' : '';
+        const actNeg = state.anomaly.filterType === 'Neglected Ticket' ? 'border-color: var(--accent);' : '';
+
+        document.getElementById('anomalyWidgetContainer').innerHTML = `
+          <div class="anomaly-card bg-green" style="grid-column: 1 / -1; align-items: center; text-align: center; cursor: pointer; ${actAll}" onclick="setAnomalyFilter('All')">
+              <h3>Active Anomalies</h3><p>${deptFiltered.length}</p>
+          </div>
+          <div class="anomaly-card bg-orange" style="cursor: pointer; ${actMis}" onclick="setAnomalyFilter('Priority Mismatch')">
+              <h3>Mismatches</h3><p>${mismatchCount}</p>
+          </div>
+          <div class="anomaly-card bg-red" style="cursor: pointer; ${actNeg}" onclick="setAnomalyFilter('Neglected Ticket')">
+              <h3>Neglected</h3><p>${neglectedCount}</p>
+          </div>
+        `;
+
+        state.anomaly.currentFiltered = deptFiltered.filter(a => {
+            if (state.anomaly.filterType === 'All') return true;
+            return a.type === state.anomaly.filterType;
+        });
+
+        renderAnomalyTable();
+    }
+
+    function clearAnomalyFilters() {
+        document.querySelectorAll('#anomalyDeptDropdown input').forEach(c=>c.checked=false);
+        state.anomaly.filterType = 'All';
+        applyAnomalyFilters();
+    }
+
+    function renderAnomalyTable() {
+      const tbody = document.getElementById('anomalyTableBody');
+      tbody.innerHTML = '';
+
+      if(state.anomaly.currentFiltered.length === 0) { 
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 60px; color: #34C759; font-weight: 600;">✅ System healthy. No anomalies match filter.</td></tr>`; 
+          return; 
+      }
+      
+      state.anomaly.currentFiltered.forEach((a, i) => {
+          const t = a.ticket;
+          let flagClass = a.level === 'critical' ? 'flag-critical' : (a.level === 'high' ? 'flag-high' : 'flag-warning');
+          let icon = a.level === 'critical' ? '🚩' : (a.level === 'high' ? '⏫' : '⚠️');
+          
+          let actionLink = t.id !== 'N/A' 
+              ? `<a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">[ VIEW IN ZOHO ]</a>`
+              : `<span style="color:var(--text-muted)">[ SYSTEM ALERT ]</span>`;
+          
+          const tr = document.createElement('tr');
+          tr.className='animate-in'; tr.style.animationDelay=`${0.05*i}s`;
+          tr.innerHTML = `
+              <td><strong>${t.ticketNumber !== '-' ? '#'+t.ticketNumber : '-'}</strong></td>
+              <td><strong>${t.subject}</strong></td>
+              <td>${a.type}</td>
+              <td style="color:var(--text-muted); font-size:0.85rem;">${a.reason}</td>
+              <td><span class="flag-badge ${flagClass}">${icon} ${a.level.toUpperCase()}</span></td>
+              <td>${actionLink}</td>
+          `;
+          tbody.appendChild(tr);
+      });
+    }
+
+    function exportAnomalyToCSV() {
+        if(state.anomaly.currentFiltered.length === 0) { alert("No data to export."); return; }
+        
+        let csv = "\uFEFFTicket #,Subject,Detected Anomaly,Detected Reason,Flag Level\n";
+        state.anomaly.currentFiltered.forEach(a => {
+            const tNum = a.ticket.ticketNumber || '-';
+            const subj = `"${(a.ticket.subject || '').replace(/"/g,'""')}"`;
+            const type = `"${a.type}"`;
+            const reason = `"${a.reason}"`;
+            const level = a.level.toUpperCase();
+            csv += `${tNum},${subj},${type},${reason},${level}\n`;
+        });
+        
+        const b = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const u = URL.createObjectURL(b);
+        const l = document.createElement("a"); l.href = u; l.download = `Anomaly_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`;
+        document.body.appendChild(l); l.click(); document.body.removeChild(l); URL.revokeObjectURL(u);
+    }
+
+
+    // ==========================================
+    // SUPPORT SLA MONITOR ENGINE
+    // ==========================================
+    function formatDuration24x7(ms) {
+      if (!ms || ms < 0) return '-';
+      const totalMins = Math.floor(ms / 60000);
+      const days = Math.floor(totalMins / 1440);
+      const hrs = Math.floor((totalMins % 1440) / 60);
+      const mins = totalMins % 60;
+      if (days > 0) return `${days}d ${hrs}h`;
+      if (hrs > 0) return `${hrs}h ${mins}m`;
+      return `${mins}m`;
+    }
+
+    function renderPriorityBadgeHtml(pRaw) {
+      const p = pRaw || 'None';
+      const pl = p.toLowerCase();
+      let bg = '#94a3b8'; let tc = '#fff';
+      if (pl.includes('low')) { bg = '#34C759'; tc = '#1d1d1f'; }
+      else if (pl.includes('medium')) { bg = '#FFCC00'; tc = '#1d1d1f'; }
+      else if (pl.includes('high')) { bg = '#FF9500'; tc = '#fff'; }
+      else if (pl.includes('urgent')) { bg = '#FF3B30'; tc = '#fff'; }
+      else if (pl.includes('critical')) { bg = '#FF3B30'; tc = '#fff'; }
+      return `<span class="priority-badge" style="background-color:${bg};color:${tc}">${p}</span>`;
+    }
+
+    function populateSlaDropdownPair(agDropdownId, prDropdownId, items, onchangeFnCall) {
+      const prevAssignees = Array.from(document.querySelectorAll(`#${agDropdownId} input:checked`)).map(c => c.value);
+      const prevPrios = Array.from(document.querySelectorAll(`#${prDropdownId} input:checked`)).map(c => c.value);
+
+      const agSet = new Set();
+      const prSet = new Set();
+      items.forEach(item => {
+        const t = item.ticket ? item.ticket : item;
+        agSet.add(t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned');
+        prSet.add(t.priority || 'None');
+      });
+
+      const agEl = document.getElementById(agDropdownId);
+      if (agEl) {
+        agEl.innerHTML = '';
+        Array.from(agSet).sort().forEach(v => {
+          const chk = prevAssignees.includes(v) ? 'checked' : '';
+          agEl.innerHTML += `<label><input type="checkbox" value="${v}" ${chk} onchange="${onchangeFnCall}"> ${v}</label>`;
+        });
+      }
+
+      const prioOrder = ['Critical', 'Urgent', 'High', 'Medium', 'Low', 'None'];
+      const prEl = document.getElementById(prDropdownId);
+      if (prEl) {
+        prEl.innerHTML = '';
+        Array.from(prSet).sort((a, b) => {
+          const ia = prioOrder.findIndex(x => a.toLowerCase().includes(x.toLowerCase()));
+          const ib = prioOrder.findIndex(x => b.toLowerCase().includes(x.toLowerCase()));
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        }).forEach(v => {
+          const chk = prevPrios.includes(v) ? 'checked' : '';
+          prEl.innerHTML += `<label><input type="checkbox" value="${v}" ${chk} onchange="${onchangeFnCall}"> ${v}</label>`;
+        });
+      }
+    }
+
+    function initSlaView() {
+      // Base: All open/non-closed Support tickets (includes Open, In Progress, Pending, Review, On Hold, Awaiting Response, etc.)
+      const supportOpen = (window.allGlobalTickets || []).filter(t => {
+        const deptName = t.department ? (t.department.name || '') : '';
+        const stat = (t.status || '').toLowerCase();
+        const isClosed = stat.includes('clos') && !stat.includes('temp');
+        return deptName === 'Support' && !isClosed;
+      });
+
+      state.sla.baseSupport = supportOpen;
+      populateSlaDropdownPair('slaAssigneeDropdown', 'slaPriorityDropdown', supportOpen, 'applySlaFilters()');
+
+      syncSlaAccordionDOM();
+      applySlaFilters();
+    }
+
+    function applySlaFilters() {
+      const sA = Array.from(document.querySelectorAll('#slaAssigneeDropdown input:checked')).map(c => c.value);
+      const sP = Array.from(document.querySelectorAll('#slaPriorityDropdown input:checked')).map(c => c.value);
+      const q = (document.getElementById('slaSearchText').value || '').toLowerCase().trim();
+
+      document.getElementById('slaAssigneeLabel').innerText = sA.length ? `${sA.length} Selected` : 'All Assignees';
+      document.getElementById('slaPriorityLabel').innerText = sP.length ? `${sP.length} Selected` : 'All Priorities';
+
+      const filteredSupport = state.sla.baseSupport.filter(t => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const prio = t.priority || 'None';
+        const subj = (t.subject || '').toLowerCase();
+        const tNum = String(t.ticketNumber || '').toLowerCase();
+        const clName = (t.clientName || '').toLowerCase();
+
+        const matchSearch = !q || subj.includes(q) || tNum.includes(q) || clName.includes(q);
+        const matchAsn = sA.length === 0 || sA.includes(asn);
+        const matchPrio = sP.length === 0 || sP.includes(prio);
+        return matchSearch && matchAsn && matchPrio;
+      });
+
+      const now = Date.now();
+      const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+      const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
+
+      // Detect whether backend cache has populated agentRespondedTime / thread metadata yet
+      const anyAgentTimePresent = state.sla.baseSupport.some(t => Boolean(t.agentRespondedTime) || t.threadCount !== null);
+      const warnEl = document.getElementById('slaSyncWarning');
+      if (warnEl) warnEl.style.display = (state.sla.baseSupport.length > 0 && !anyAgentTimePresent) ? 'block' : 'none';
+
+      const sec1 = []; // Section 1: Truly NEW tickets where Agent has NEVER responded (> 2h)
+      const sec2 = []; // Section 2: Ongoing conversation where Customer replied last and Agent hasn't replied (> 2h)
+      const sec3 = []; // Section 3: Agent has responded, and even if Agent replied last, > 14 days since last Agent response
+
+      filteredSupport.forEach(t => {
+        const createdMs = t.createdTime ? new Date(t.createdTime).getTime() : null;
+        const agentMs = t.agentRespondedTime ? new Date(t.agentRespondedTime).getTime() : null;
+        const custMs = t.customerResponseTime ? new Date(t.customerResponseTime).getTime() : null;
+        const statLower = (t.status || '').toLowerCase().trim();
+
+        const isOngoingStatus = ['pending', 'awaiting response', 'on hold', 'in progress', 'review', 'working on it', 'releasepending'].some(s => statLower.includes(s));
+        const hasFollowupCustReply = (custMs && createdMs && (custMs - createdMs > 5 * 60 * 1000));
+
+        const isTrulyUnrespondedNew = !agentMs && (
+          anyAgentTimePresent
+            ? (t.threadCount === null || t.threadCount <= 1 || (!isOngoingStatus && !hasFollowupCustReply))
+            : (!isOngoingStatus && !hasFollowupCustReply)
+        );
+
+        if (isTrulyUnrespondedNew) {
+          if (createdMs && (now - createdMs > TWO_HOURS_MS)) {
+            sec1.push({ ticket: t, delayMs: now - createdMs });
+          }
+          return;
+        }
+
+        const effectiveAgentMs = agentMs || (!anyAgentTimePresent && t.modifiedTime ? new Date(t.modifiedTime).getTime() : null);
+
+        // Section 2: Ongoing communication between Customer and Agent where Customer responded AFTER last Agent response, and > 2h have passed
+        const customerRepliedLast = (t.lastThreadDirection === 'in') || (custMs && effectiveAgentMs && custMs > effectiveAgentMs);
+        if (effectiveAgentMs && custMs && customerRepliedLast && custMs > effectiveAgentMs && (now - custMs > TWO_HOURS_MS)) {
+          sec2.push({ ticket: t, delayMs: now - custMs, displayAgentTime: t.agentRespondedTime || (!anyAgentTimePresent ? t.modifiedTime : null) });
+        }
+
+        // Section 3: Even when last response was sent by Agent (includes On Hold & Awaiting Response), > 14 days since Agent sent any response
+        if (effectiveAgentMs && (now - effectiveAgentMs > TWO_WEEKS_MS)) {
+          sec3.push({ ticket: t, delayMs: now - effectiveAgentMs, displayAgentTime: t.agentRespondedTime || (!anyAgentTimePresent ? t.modifiedTime : null) });
+        }
+      });
+
+      sec1.sort((a, b) => b.delayMs - a.delayMs);
+      sec2.sort((a, b) => b.delayMs - a.delayMs);
+      sec3.sort((a, b) => b.delayMs - a.delayMs);
+
+      state.sla.sec1 = sec1;
+      state.sla.sec2 = sec2;
+      state.sla.sec3 = sec3;
+
+      // Populate per-section Assignee & Priority dropdowns from each section's items
+      populateSlaDropdownPair('slaAssigneeDropdown_sec1', 'slaPriorityDropdown_sec1', sec1, "applySlaSectionFilters('sec1')");
+      populateSlaDropdownPair('slaAssigneeDropdown_sec2', 'slaPriorityDropdown_sec2', sec2, "applySlaSectionFilters('sec2')");
+      populateSlaDropdownPair('slaAssigneeDropdown_sec3', 'slaPriorityDropdown_sec3', sec3, "applySlaSectionFilters('sec3')");
+
+      applySlaSectionFilters('sec1');
+      applySlaSectionFilters('sec2');
+      applySlaSectionFilters('sec3');
+    }
+
+    function applySlaSectionFilters(secKey) {
+      const baseItems = state.sla[secKey] || [];
+      const sA = Array.from(document.querySelectorAll(`#slaAssigneeDropdown_${secKey} input:checked`)).map(c => c.value);
+      const sP = Array.from(document.querySelectorAll(`#slaPriorityDropdown_${secKey} input:checked`)).map(c => c.value);
+      const q = (document.getElementById(`slaSearch_${secKey}`).value || '').toLowerCase().trim();
+
+      document.getElementById(`slaAssigneeLabel_${secKey}`).innerText = sA.length ? `${sA.length} Selected` : 'All Assignees';
+      document.getElementById(`slaPriorityLabel_${secKey}`).innerText = sP.length ? `${sP.length} Selected` : 'All Priorities';
+
+      const filteredItems = baseItems.filter(({ ticket: t }) => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const prio = t.priority || 'None';
+        const subj = (t.subject || '').toLowerCase();
+        const tNum = String(t.ticketNumber || '').toLowerCase();
+        const clName = (t.clientName || '').toLowerCase();
+
+        const matchSearch = !q || subj.includes(q) || tNum.includes(q) || clName.includes(q);
+        const matchAsn = sA.length === 0 || sA.includes(asn);
+        const matchPrio = sP.length === 0 || sP.includes(prio);
+        return matchSearch && matchAsn && matchPrio;
+      });
+
+      const filteredKey = 'filtered' + secKey.charAt(0).toUpperCase() + secKey.slice(1);
+      state.sla[filteredKey] = filteredItems;
+
+      const accentMap = { sec1: '#FF3B30', sec2: '#FF9500', sec3: '#AF52DE' };
+      renderSlaSection(secKey, filteredItems, accentMap[secKey]);
+      updateSlaSummaryCounters();
+    }
+
+    function updateSlaSummaryCounters() {
+      const f1 = state.sla.filteredSec1 || [];
+      const f2 = state.sla.filteredSec2 || [];
+      const f3 = state.sla.filteredSec3 || [];
+
+      const uniqueIds = new Set([...f1.map(x => x.ticket.id), ...f2.map(x => x.ticket.id), ...f3.map(x => x.ticket.id)]);
+      document.getElementById('slaTotalCount').innerText = uniqueIds.size;
+
+      document.getElementById('slaKpiCount1').innerText = f1.length;
+      document.getElementById('slaKpiCount2').innerText = f2.length;
+      document.getElementById('slaKpiCount3').innerText = f3.length;
+
+      document.getElementById('slaKpiSub1').innerText = f1.length ? `Oldest: ${formatDuration24x7(f1[0].delayMs)}` : '0 breaches';
+      document.getElementById('slaKpiSub2').innerText = f2.length ? `Longest wait: ${formatDuration24x7(f2[0].delayMs)}` : '0 breaches';
+      document.getElementById('slaKpiSub3').innerText = f3.length ? `Oldest silence: ${formatDuration24x7(f3[0].delayMs)}` : '0 breaches';
+    }
+
+    function clearSlaSectionFilters(secKey) {
+      document.getElementById(`slaSearch_${secKey}`).value = '';
+      document.querySelectorAll(`#slaAssigneeDropdown_${secKey} input, #slaPriorityDropdown_${secKey} input`).forEach(c => c.checked = false);
+      applySlaSectionFilters(secKey);
+    }
+
+    function exportSlaSectionToCSV(secKey) {
+      const filteredKey = 'filtered' + secKey.charAt(0).toUpperCase() + secKey.slice(1);
+      const items = state.sla[filteredKey] || [];
+      const meta = {
+        sec1: { label: 'Section 1: New Ticket > 2h No Reply', file: 'SLA_Section1_New_No_Response' },
+        sec2: { label: 'Section 2: Ongoing Client Waiting > 2h', file: 'SLA_Section2_Client_Waiting' },
+        sec3: { label: 'Section 3: Stale > 2 Weeks No Agent Reply', file: 'SLA_Section3_Stale_2Weeks' }
+      }[secKey];
+
+      if (items.length === 0) { alert('No breached tickets match current filters in this section.'); return; }
+
+      let csv = "\uFEFFBreach Category,Ticket #,Ticket URL,Subject,Client Name,Priority,Status,Assignee,Created Date,Customer Responded Time,Agent Responded Time,Breach Duration\n";
+      items.forEach(({ ticket: t, delayMs, displayAgentTime }) => {
+        const tUrl = `https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}`;
+        const subj = `"${(t.subject || '').replace(/"/g, '""')}"`;
+        const cl = `"${(t.clientName || 'Unknown').replace(/"/g, '""')}"`;
+        const asn = `"${(t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned').replace(/"/g, '""')}"`;
+        const cDate = t.createdTime ? `"${tableDateFmt.format(new Date(t.createdTime))}"` : '-';
+        const custDate = t.customerResponseTime ? `"${tableDateFmt.format(new Date(t.customerResponseTime))}"` : '-';
+        const resolvedAgentStamp = t.agentRespondedTime || displayAgentTime || null;
+        const agDate = resolvedAgentStamp ? `"${tableDateFmt.format(new Date(resolvedAgentStamp))}"` : (secKey === 'sec1' ? 'Never Responded' : '-');
+        csv += `"${meta.label}",${t.ticketNumber || ''},"${tUrl}",${subj},${cl},${t.priority || 'None'},"${t.status || '-'}",${asn},${cDate},${custDate},${agDate},"${formatDuration24x7(delayMs)}"\n`;
+      });
+
+      const b = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const u = URL.createObjectURL(b);
+      const l = document.createElement('a');
+      l.href = u;
+      l.download = `${meta.file}_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`;
+      document.body.appendChild(l);
+      l.click();
+      document.body.removeChild(l);
+      URL.revokeObjectURL(u);
+    }
+
+    function renderSlaSection(secKey, items, accentHex) {
+      document.getElementById(`slaBadge_${secKey}`).innerText = `${items.length} ${items.length === 1 ? 'Ticket' : 'Tickets'}`;
+
+      // Priority breakdown pills visible even when section is minimized!
+      const pCounts = { Critical: 0, Urgent: 0, High: 0, Medium: 0, Low: 0 };
+      items.forEach(({ ticket }) => {
+        const pl = (ticket.priority || '').toLowerCase();
+        if (pl.includes('critical')) pCounts.Critical++;
+        else if (pl.includes('urgent')) pCounts.Urgent++;
+        else if (pl.includes('high')) pCounts.High++;
+        else if (pl.includes('medium')) pCounts.Medium++;
+        else if (pl.includes('low')) pCounts.Low++;
+      });
+
+      const pillColors = {
+        Critical: 'background:rgba(255,59,48,0.18); color:#FF3B30; border:1px solid rgba(255,59,48,0.35);',
+        Urgent: 'background:rgba(255,59,48,0.18); color:#FF3B30; border:1px solid rgba(255,59,48,0.35);',
+        High: 'background:rgba(255,149,0,0.18); color:#FF9500; border:1px solid rgba(255,149,0,0.35);',
+        Medium: 'background:rgba(255,204,0,0.2); color:#d97706; border:1px solid rgba(255,204,0,0.4);',
+        Low: 'background:rgba(52,199,89,0.18); color:#34C759; border:1px solid rgba(52,199,89,0.35);'
+      };
+
+      let pillsHtml = '';
+      Object.entries(pCounts).forEach(([k, v]) => {
+        if (v > 0) pillsHtml += `<span class="sla-prio-pill" style="${pillColors[k]}">${k}: ${v}</span>`;
+      });
+      document.getElementById(`slaPills_${secKey}`).innerHTML = pillsHtml;
+
+      const tbody = document.getElementById(`slaBody_${secKey}`);
+      tbody.innerHTML = '';
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 35px; color: #34C759; font-weight: 600;">✅ No breached tickets in this category.</td></tr>`;
+        return;
+      }
+
+      items.forEach(({ ticket: t, delayMs, displayAgentTime }) => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const createdStr = t.createdTime ? tableDateFmt.format(new Date(t.createdTime)) : '-';
+        const custStr = t.customerResponseTime ? tableDateFmt.format(new Date(t.customerResponseTime)) : '-';
+        const resolvedAgentStamp = t.agentRespondedTime || displayAgentTime || null;
+        let agentStr = '-';
+        if (secKey === 'sec1' && !resolvedAgentStamp) {
+          agentStr = '<span style="color:#FF3B30; font-weight:600;">Never Responded</span>';
+        } else if (resolvedAgentStamp) {
+          agentStr = tableDateFmt.format(new Date(resolvedAgentStamp));
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber}</a></td>
+          <td><strong>${t.subject || '-'}</strong></td>
+          <td>${t.clientName || 'Unknown'}</td>
+          <td>${renderPriorityBadgeHtml(t.priority)}</td>
+          <td>${t.status || '-'}</td>
+          <td>${asn}</td>
+          <td>${createdStr}</td>
+          <td>${custStr}</td>
+          <td>${agentStr}</td>
+          <td><span class="sla-delay-badge" style="background:${accentHex}22; color:${accentHex}; border:1px solid ${accentHex}55;">⏱ ${formatDuration24x7(delayMs)}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleSlaSection(secKey) {
+      state.sla.expanded[secKey] = !state.sla.expanded[secKey];
+      syncSlaAccordionDOM();
+    }
+
+    function focusSlaSection(secKey) {
+      state.sla.expanded[secKey] = !state.sla.expanded[secKey];
+      syncSlaAccordionDOM();
+      const el = document.getElementById(`slaAccordion_${secKey}`);
+      if (el && state.sla.expanded[secKey]) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function toggleAllSlaSections() {
+      const anyClosed = !state.sla.expanded.sec1 || !state.sla.expanded.sec2 || !state.sla.expanded.sec3;
+      state.sla.expanded.sec1 = anyClosed;
+      state.sla.expanded.sec2 = anyClosed;
+      state.sla.expanded.sec3 = anyClosed;
+      syncSlaAccordionDOM();
+    }
+
+    function syncSlaAccordionDOM() {
+      ['sec1', 'sec2', 'sec3'].forEach(k => {
+        const el = document.getElementById(`slaAccordion_${k}`);
+        if (el) {
+          if (state.sla.expanded[k]) el.classList.add('expanded');
+          else el.classList.remove('expanded');
+        }
+      });
+      const allOpen = state.sla.expanded.sec1 && state.sla.expanded.sec2 && state.sla.expanded.sec3;
+      const btn = document.getElementById('btnToggleAllSla');
+      if (btn) btn.innerText = allOpen ? 'Minimize All' : 'Expand All';
+    }
+
+    function clearSlaFilters() {
+      document.getElementById('slaSearchText').value = '';
+      document.querySelectorAll('#slaAssigneeDropdown input, #slaPriorityDropdown input').forEach(c => c.checked = false);
+      ['sec1', 'sec2', 'sec3'].forEach(k => {
+        const sEl = document.getElementById(`slaSearch_${k}`);
+        if (sEl) sEl.value = '';
+        document.querySelectorAll(`#slaAssigneeDropdown_${k} input, #slaPriorityDropdown_${k} input`).forEach(c => c.checked = false);
+      });
+      applySlaFilters();
+    }
+
+    function exportSlaToCSV() {
+      const allRows = [
+        ...(state.sla.filteredSec1 || []).map(x => ({ ...x, category: 'Section 1: New Ticket > 2h No Reply' })),
+        ...(state.sla.filteredSec2 || []).map(x => ({ ...x, category: 'Section 2: Ongoing Client Waiting > 2h' })),
+        ...(state.sla.filteredSec3 || []).map(x => ({ ...x, category: 'Section 3: Stale > 2 Weeks No Agent Reply' }))
+      ];
+      if (allRows.length === 0) { alert('No SLA breaches match current filters.'); return; }
+
+      let csv = "\uFEFFBreach Category,Ticket #,Ticket URL,Subject,Client Name,Priority,Status,Assignee,Created Date,Customer Responded Time,Agent Responded Time,Breach Duration\n";
+      allRows.forEach(({ category, ticket: t, delayMs, displayAgentTime }) => {
+        const tUrl = `https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}`;
+        const subj = `"${(t.subject || '').replace(/"/g, '""')}"`;
+        const cl = `"${(t.clientName || 'Unknown').replace(/"/g, '""')}"`;
+        const asn = `"${(t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned').replace(/"/g, '""')}"`;
+        const cDate = t.createdTime ? `"${tableDateFmt.format(new Date(t.createdTime))}"` : '-';
+        const custDate = t.customerResponseTime ? `"${tableDateFmt.format(new Date(t.customerResponseTime))}"` : '-';
+        const resolvedAgentStamp = t.agentRespondedTime || displayAgentTime || null;
+        const agDate = resolvedAgentStamp ? `"${tableDateFmt.format(new Date(resolvedAgentStamp))}"` : (category.startsWith('Section 1') ? 'Never Responded' : '-');
+        csv += `"${category}",${t.ticketNumber || ''},"${tUrl}",${subj},${cl},${t.priority || 'None'},"${t.status || '-'}",${asn},${cDate},${custDate},${agDate},"${formatDuration24x7(delayMs)}"\n`;
+      });
+
+      const b = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const u = URL.createObjectURL(b);
+      const l = document.createElement('a');
+      l.href = u;
+      l.download = `Support_SLA_Breaches_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`;
+      document.body.appendChild(l);
+      l.click();
+      document.body.removeChild(l);
+      URL.revokeObjectURL(u);
+    }
+
+
+    // ==========================================
+    // MODULE WISE REPORT & DEPT EMAIL PREVIEW
+    // ==========================================
+    function generateModuleReport() {
+      const deptFilter = state.executive.currentDept || 'All';
+      let data = (window.allGlobalTickets || []).filter(t => {
+        const isClosed = (t.status || '').toLowerCase().includes('clos') && !(t.status || '').toLowerCase().includes('temp');
+        if (isClosed) return false;
+        if (deptFilter !== 'All' && (t.department ? t.department.name : 'General') !== deptFilter) return false;
+        return true;
+      });
+
+      const modMap = {};
+      data.forEach(t => {
+        let m = (t.module && t.module.trim() !== '' && t.module !== 'N/A' && t.module !== 'General') ? t.module : 'No Module Selected';
+        if (!modMap[m]) modMap[m] = { count: 0, criticalHigh: 0 };
+        modMap[m].count++;
+        const pl = (t.priority || '').toLowerCase();
+        if (pl.includes('critical') || pl.includes('urgent') || pl.includes('high')) modMap[m].criticalHigh++;
+      });
+
+      const sorted = Object.entries(modMap).sort((a, b) => b[1].count - a[1].count);
+      const total = data.length;
+
+      document.getElementById('moduleReportSubtitle').innerText = `${deptFilter === 'All' ? 'All Departments' : deptFilter} • ${total} Active Tickets • ${new Date().toLocaleDateString()}`;
+
+      let sheetRows = [['Module Wise Report', deptFilter, new Date().toLocaleDateString(), ''], ['', '', '', ''], ['Module', 'Active Tickets', 'Critical/High', 'Share %']];
+      let htmlRows = '';
+      sorted.forEach(([mod, info]) => {
+        const pct = total > 0 ? ((info.count / total) * 100).toFixed(1) + '%' : '0%';
+        sheetRows.push([mod, info.count, info.criticalHigh, pct]);
+        htmlRows += `<tr><td style="padding:10px 14px; border-bottom:1px solid #e2e8f0; color:#1d1d1f;"><strong>${mod}</strong></td><td style="padding:10px 14px; border-bottom:1px solid #e2e8f0; color:#1d1d1f;">${info.count}</td><td style="padding:10px 14px; border-bottom:1px solid #e2e8f0; color:#FF3B30; font-weight:600;">${info.criticalHigh}</td><td style="padding:10px 14px; border-bottom:1px solid #e2e8f0; color:#64748b;">${pct}</td></tr>`;
+      });
+      state.executive.modulePayloadArray = sheetRows;
+
+      document.getElementById('moduleReportContent').innerHTML = `
+        <table style="width:100%; border-collapse:collapse;">
+          <thead><tr style="background:#f1f5f9;"><th style="padding:10px 14px; color:#475569;">Module</th><th style="padding:10px 14px; color:#475569;">Active Tickets</th><th style="padding:10px 14px; color:#475569;">Critical / High</th><th style="padding:10px 14px; color:#475569;">Share</th></tr></thead>
+          <tbody>${htmlRows || '<tr><td colspan="4" style="text-align:center; padding:20px;">No active tickets</td></tr>'}</tbody>
+        </table>`;
+      document.getElementById('moduleReportModal').style.display = 'flex';
+    }
+
+    function openEmailPreview() {
+      const dept = window.currentEmailDept || 'Department';
+      const list = state.tickets.currentFiltered || [];
+      document.getElementById('emailPreviewTitle').innerText = `${dept} Ticket Summary Preview`;
+
+      const pCounts = { Critical: 0, Urgent: 0, High: 0, Medium: 0, Low: 0, Other: 0 };
+      list.forEach(t => {
+        const pl = (t.priority || '').toLowerCase();
+        if (pl.includes('critical')) pCounts.Critical++;
+        else if (pl.includes('urgent')) pCounts.Urgent++;
+        else if (pl.includes('high')) pCounts.High++;
+        else if (pl.includes('medium')) pCounts.Medium++;
+        else if (pl.includes('low')) pCounts.Low++;
+        else pCounts.Other++;
+      });
+
+      const sampleRows = list.slice(0, 25).map(t => `
+        <tr>
+          <td style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">#${t.ticketNumber}</td>
+          <td style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">${t.subject || '-'}</td>
+          <td style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">${t.clientName || '-'}</td>
+          <td style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">${t.priority || '-'}</td>
+          <td style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">${t.status || '-'}</td>
+          <td style="padding:8px 12px; border-bottom:1px solid #e2e8f0;">${t.assignee ? t.assignee.fullName : 'Unassigned'}</td>
+        </tr>`).join('');
+
+      const emailHtml = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color:#1e293b;">
+          <h3 style="margin:0 0 8px 0; color:#0A84FF;">${dept} Open Backlog Report (${list.length} Tickets)</h3>
+          <p style="margin:0 0 16px 0; font-size:0.85rem; color:#64748b;">Generated on ${new Date().toLocaleString()}</p>
+          <p style="margin:0 0 16px 0; font-size:0.9rem;"><strong>Priority Breakdown:</strong> Critical: ${pCounts.Critical} | Urgent: ${pCounts.Urgent} | High: ${pCounts.High} | Medium: ${pCounts.Medium} | Low: ${pCounts.Low}</p>
+          <table style="width:100%; border-collapse:collapse; background:#fff; font-size:0.85rem;">
+            <thead><tr style="background:#e2e8f0; text-align:left;"><th style="padding:8px 12px;">Ticket #</th><th style="padding:8px 12px;">Subject</th><th style="padding:8px 12px;">Client</th><th style="padding:8px 12px;">Priority</th><th style="padding:8px 12px;">Status</th><th style="padding:8px 12px;">Assignee</th></tr></thead>
+            <tbody>${sampleRows}</tbody>
+          </table>
+          ${list.length > 25 ? `<p style="font-size:0.8rem; color:#64748b; margin-top:10px;">Showing top 25 of ${list.length} tickets.</p>` : ''}
+        </div>`;
+
+      window.currentEmailHtmlPayload = emailHtml;
+      document.getElementById('emailPreviewContent').innerHTML = emailHtml;
+      document.getElementById('emailPreviewModal').style.display = 'flex';
+    }
+
+    async function sendDeptEmail() {
+      const emailTo = (document.getElementById('emailSendTo').value || '').trim();
+      if (!emailTo || !emailTo.includes('@')) { alert('Please enter a valid recipient email address.'); return; }
+      const btn = document.getElementById('btnSendEmail');
+      btn.innerText = 'Sending...';
+      btn.disabled = true;
+      try {
+        const dept = window.currentEmailDept || 'Department';
+        const res = await fetch(PROXY_URL, {
+          method: 'POST', credentials: 'omit',
+          body: JSON.stringify({ action: 'sendReportEmail', emailTo: emailTo, subject: `${dept} Open Tickets Report - ${new Date().toLocaleDateString()}`, htmlBody: window.currentEmailHtmlPayload || '' })
+        });
+        const result = await res.json();
+        if (result.error) throw new Error(result.error);
+        btn.innerText = 'Sent!';
+        setTimeout(() => {
+          btn.innerText = 'Send Email';
+          btn.disabled = false;
+          document.getElementById('emailPreviewModal').style.display = 'none';
+        }, 1500);
+      } catch (err) {
+        alert('Failed to send email: ' + err.message);
+        btn.innerText = 'Send Email';
+        btn.disabled = false;
+      }
+    }
+
+
+  </script>
+</body>
+</html>

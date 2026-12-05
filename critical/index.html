@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Desk Portal | Critical Reports</title>
+  <link rel="icon" href="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client?onload=renderGoogleButton" async defer></script>
+  <link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+  <!-- SECURE APP WRAPPER -->
+  <div id="view-secure-app" class="page-view">
+    <div id="appHeader"></div>
+
+    <!-- CRITICAL / URGENT VIEW -->
+    <div id="view-critical" class="app-subview">
+      <div class="controls-panel glass-panel animate-in delay-1">
+        <div class="filter-group">
+          <label>Client Name</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalClientDropdown')"><span id="criticalClientLabel">All Clients</span> ▼</div>
+            <div class="select-dropdown" id="criticalClientDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Priority</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalPriorityDropdown')"><span id="criticalPriorityLabel">All Priorities</span> ▼</div>
+            <div class="select-dropdown" id="criticalPriorityDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Department</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalDeptDropdown')"><span id="criticalDeptLabel">All Departments</span> ▼</div>
+            <div class="select-dropdown" id="criticalDeptDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Status</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalStatusDropdown')"><span id="criticalStatusLabel">All Statuses</span> ▼</div>
+            <div class="select-dropdown" id="criticalStatusDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Created Month</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalMonthDropdown')"><span id="criticalMonthLabel">All Months</span> ▼</div>
+            <div class="select-dropdown" id="criticalMonthDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Classification</label>
+          <div class="custom-select">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalClassDropdown')"><span id="criticalClassLabel">All Classes</span> ▼</div>
+            <div class="select-dropdown" id="criticalClassDropdown"></div>
+          </div>
+        </div>
+        <div class="filter-group">
+          <label>Columns</label>
+          <div class="custom-select" style="width: 160px;">
+            <div class="select-btn filter-input" onclick="toggleDropdown('criticalColsDropdown')"><span id="criticalColsLabel">Cols</span> ▼</div>
+            <div class="select-dropdown" id="criticalColsDropdown"></div>
+          </div>
+        </div>
+        
+        <div class="btn-group" style="margin-left: auto;">
+          <button class="btn-action btn-clear" onclick="clearCriticalFilters()">Clear</button>
+          <button class="btn-action btn-export" onclick="exportCriticalToCSV()">Export</button>
+        </div>
+      </div>
+      
+      <div class="top-scrollbar animate-in delay-1" id="criticalTopScroll">
+        <div id="criticalTopScrollDummy"></div>
+      </div>
+
+      <div class="table-container glass-panel animate-in delay-1" id="criticalTableContainer">
+        <table>
+          <thead id="criticalTableHeader"></thead>
+          <tbody id="criticalTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div> <!-- END SECURE APP WRAPPER -->
+
+  <div id="appFooter"></div>
+
+  <script>window.PAGE_ID = 'critical';</script>
+  <script src="../shared.js"></script>
+  <script>
+    window.onGlobalDataReady = function() {
+      initCriticalView();
+    };
+
+    function initCriticalView() {
+      const jan1 = new Date('2026-01-01T00:00:00');
+      state.critical.baseData = window.allGlobalTickets.filter(t => {
+        const cD = new Date(t.createdTime);
+        if (cD < jan1) return false;
+        const pr = (t.priority || '').toLowerCase();
+        const su = (t.subject || '').toLowerCase();
+        return pr === 'critical' || su.includes('critical');
+      });
+      
+      state.critical.filteredData = [...state.critical.baseData];
+      populateCriticalDropdowns();
+      renderCriticalView();
+    }
+    
+    function populateCriticalDropdowns() {
+      const cl = new Set(), pr = new Set(), dp = new Set(), st = new Set(), mo = new Set(), clss = new Set();
+      state.critical.baseData.forEach(t => {
+        cl.add(t.clientName || '-'); pr.add(t.priority || '-'); dp.add(t.department ? t.department.name : 'General');
+        st.add(t.status || '-'); clss.add(t.classification || '-');
+        if (t.createdTime) {
+          const d = new Date(t.createdTime);
+          const monthStr = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+          mo.add(monthStr);
+        }
+      });
+      
+      const fill = (id, set) => {
+        const el = document.getElementById(id); el.innerHTML = '';
+        Array.from(set).sort().forEach(v => { el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="applyCriticalFilters()"> ${v}</label>`; });
+      };
+      
+      fill('criticalClientDropdown', cl); fill('criticalPriorityDropdown', pr); fill('criticalDeptDropdown', dp);
+      fill('criticalStatusDropdown', st); fill('criticalMonthDropdown', mo); fill('criticalClassDropdown', clss);
+    }
+    
+    function applyCriticalFilters() {
+      const sC = Array.from(document.querySelectorAll('#criticalClientDropdown input:checked')).map(c=>c.value);
+      const sP = Array.from(document.querySelectorAll('#criticalPriorityDropdown input:checked')).map(c=>c.value);
+      const sD = Array.from(document.querySelectorAll('#criticalDeptDropdown input:checked')).map(c=>c.value);
+      const sS = Array.from(document.querySelectorAll('#criticalStatusDropdown input:checked')).map(c=>c.value);
+      const sM = Array.from(document.querySelectorAll('#criticalMonthDropdown input:checked')).map(c=>c.value);
+      const sCls = Array.from(document.querySelectorAll('#criticalClassDropdown input:checked')).map(c=>c.value);
+
+      document.getElementById('criticalClientLabel').innerText = sC.length ? `${sC.length} Selected` : 'All Clients';
+      document.getElementById('criticalPriorityLabel').innerText = sP.length ? `${sP.length} Selected` : 'All Priorities';
+      document.getElementById('criticalDeptLabel').innerText = sD.length ? `${sD.length} Selected` : 'All Departments';
+      document.getElementById('criticalStatusLabel').innerText = sS.length ? `${sS.length} Selected` : 'All Statuses';
+      document.getElementById('criticalMonthLabel').innerText = sM.length ? `${sM.length} Selected` : 'All Months';
+      document.getElementById('criticalClassLabel').innerText = sCls.length ? `${sCls.length} Selected` : 'All Classes';
+
+      state.critical.filteredData = state.critical.baseData.filter(t => {
+        const cName = t.clientName || '-'; const prio = t.priority || '-'; const dept = t.department ? t.department.name : 'General';
+        const stat = t.status || '-'; const cls = t.classification || '-';
+        
+        let monthMatch = true;
+        if (sM.length > 0 && t.createdTime) {
+            const d = new Date(t.createdTime);
+            const mStr = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+            monthMatch = sM.includes(mStr);
+        } else if (sM.length > 0) {
+            monthMatch = false;
+        }
+
+        return (sC.length===0 || sC.includes(cName)) && (sP.length===0 || sP.includes(prio)) && (sD.length===0 || sD.includes(dept)) &&
+               (sS.length===0 || sS.includes(stat)) && (sCls.length===0 || sCls.includes(cls)) && monthMatch;
+      });
+      renderCriticalView();
+    }
+    
+    function clearCriticalFilters() { document.querySelectorAll('#view-critical .select-dropdown input').forEach(c=>c.checked=false); applyCriticalFilters(); }
+
+    function renderCriticalView() {
+      document.getElementById('criticalTableHeader').innerHTML = `<tr>${state.critical.selectedCols.map(c => renderColHeader(c)).join('')}</tr>`;
+      const tb = document.getElementById('criticalTableBody'); tb.innerHTML = '';
+      if(state.critical.filteredData.length === 0) { tb.innerHTML = `<tr><td colspan="${state.critical.selectedCols.length}" style="text-align:center; padding:40px;">No matching critical tickets found.</td></tr>`; return; }
+      
+      state.critical.filteredData.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = state.critical.selectedCols.map(c => renderColData(c, t)).join('');
+        tb.appendChild(tr);
+      });
+
+      setTimeout(() => {
+        const topScroll = document.getElementById('criticalTopScroll');
+        const dummy = document.getElementById('criticalTopScrollDummy');
+        const tableCont = document.getElementById('criticalTableContainer');
+        const table = tableCont.querySelector('table');
+        if(table && dummy) {
+            dummy.style.width = table.offsetWidth + 'px';
+            topScroll.onscroll = () => { tableCont.scrollLeft = topScroll.scrollLeft; };
+            tableCont.onscroll = () => { topScroll.scrollLeft = tableCont.scrollLeft; };
+        }
+      }, 100);
+    }
+
+    function exportCriticalToCSV() {
+      unifiedExportCSV(`Critical_Tickets_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`, state.critical.filteredData, state.critical.selectedCols);
+    }
+  </script>
+</body>
+</html>
