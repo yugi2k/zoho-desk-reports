@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Desk Portal | Analytics &amp; Trends</title>
   <link rel="icon" href="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" type="image/x-icon">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://accounts.google.com/gsi/client?onload=renderGoogleButton" async defer></script>
   <link rel="stylesheet" href="../shared.css">
@@ -17,63 +17,158 @@
 
     <!-- ANALYTICS & VISUAL TRENDS VIEW -->
     <div id="view-analytics" class="app-subview">
-      <div class="controls-panel glass-panel animate-in" style="display: flex; justify-content: space-between; align-items: center;">
+
+      <!-- Global Filter Bar -->
+      <div class="glass-panel analytics-filter-bar animate-in">
         <div>
-          <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Visual Ticket Analytics</h3>
-          <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: var(--text-muted);">Live volume trends, priority distribution, status breakdown &amp; top agent resolutions</p>
+          <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Live Support Operations &amp; Performance Tracking</h3>
+          <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-muted);">Real-time ticket volume, module distribution, classifications &amp; top enterprise accounts</p>
         </div>
 
-        <div id="newDashFilters" style="display: flex; gap: 15px; align-items: center;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
           <div class="filter-group">
-            <label>Department</label>
-            <select id="newDashDept" class="filter-input" onchange="renderNewDashboard()" style="width: 200px; padding: 8px; border-radius: 8px;"></select>
-          </div>
-          <div class="filter-group">
-            <label>Time Trend</label>
-            <select id="newDashTime" class="filter-input" onchange="renderNewDashboard()" style="width: 200px; padding: 8px; border-radius: 8px;">
-              <option value="Weekly" selected>Weekly (Day-wise)</option>
-              <option value="Monthly">Monthly (Week-wise)</option>
-              <option value="Yearly">Yearly (Month-wise)</option>
+            <label>Time Window</label>
+            <select id="analyticsDateFilter" class="filter-input" onchange="renderAnalyticsDashboard()" style="width: 155px;">
+              <option value="7days">Last 7 Days</option>
+              <option value="30days" selected>Last 30 Days</option>
+              <option value="all">All Cached</option>
             </select>
           </div>
+
+          <div class="filter-group">
+            <label>Department</label>
+            <select id="analyticsDeptFilter" class="filter-input" onchange="renderAnalyticsDashboard()" style="width: 195px;">
+              <option value="All">All Departments</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Priority</label>
+            <select id="analyticsPrioFilter" class="filter-input" onchange="renderAnalyticsDashboard()" style="width: 165px;">
+              <option value="All">All Priorities</option>
+            </select>
+          </div>
+
+          <button class="btn-action btn-clear" onclick="resetAnalyticsFilters()">Reset</button>
         </div>
       </div>
 
-      <!-- SKELETON LOADER CONTAINER -->
+      <!-- SKELETON LOADER -->
       <div id="dashboardSkeleton" style="display:block;">
         <div class="skeleton-wrapper">
-          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
         </div>
         <div class="skeleton-wrapper" style="grid-template-columns: 1fr 1fr;">
-          <div class="skeleton-card" style="height: 350px;"></div><div class="skeleton-card" style="height: 350px;"></div>
+          <div class="skeleton-card" style="height: 320px;"></div><div class="skeleton-card" style="height: 320px;"></div>
         </div>
       </div>
 
-      <!-- CHARTS & METRICS CONTAINER -->
+      <!-- MAIN ANALYTICS CONTENT -->
       <div id="dashboardNewContainer" style="display:none;">
-        <div class="dashboard-grid animate-in delay-1" id="newDashMetricsTop"></div>
 
-        <div class="exec-grid-container animate-in delay-2" style="grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px;">
-          <div class="glass-panel chart-container">
-            <h3 style="margin:0 0 15px 0; font-size:1rem; font-weight:600; color:var(--text-muted); text-transform:uppercase;">Volume Trend</h3>
-            <canvas id="trendChart"></canvas>
+        <!-- 5 KPI CARDS -->
+        <div class="analytics-kpi-grid animate-in delay-1" id="analyticsKpiGrid"></div>
+
+        <!-- 4 VISUALIZATIONS GRID -->
+        <div class="analytics-charts-grid animate-in delay-2">
+
+          <!-- 1. Ticket Volume Trends (Span 6) -->
+          <div class="glass-panel analytics-chart-card col-span-6">
+            <div class="analytics-chart-head">
+              <div>
+                <h3 class="analytics-chart-title">Ticket Volume Trends</h3>
+                <p class="analytics-chart-sub" id="trendChartSubtitle">Received vs. Closed tickets (all submitted, including closed)</p>
+              </div>
+              <div class="role-toggle-group" id="trendGranularityGroup">
+                <button class="role-btn active" id="btnTrendDaily" onclick="setTrendGranularity('Daily')">Daily</button>
+                <button class="role-btn" id="btnTrendWeekly" onclick="setTrendGranularity('Weekly')">Weekly</button>
+                <button class="role-btn" id="btnTrendMonthly" onclick="setTrendGranularity('Monthly')">Monthly</button>
+              </div>
+            </div>
+            <div style="position: relative; height: 260px; width: 100%;">
+              <canvas id="trendChart"></canvas>
+            </div>
           </div>
-          <div class="glass-panel chart-container">
-            <h3 style="margin:0 0 15px 0; font-size:1rem; font-weight:600; color:var(--text-muted); text-transform:uppercase;">Priority Distribution</h3>
-            <canvas id="priorityChart"></canvas>
+
+          <!-- 2. Top Modules by Ticket Volume (Span 6) -->
+          <div class="glass-panel analytics-chart-card col-span-6">
+            <div class="analytics-chart-head">
+              <div>
+                <h3 class="analytics-chart-title">Top Modules by Ticket Volume</h3>
+                <p class="analytics-chart-sub">High-volume platform &amp; feature categories in selected window</p>
+              </div>
+            </div>
+            <div style="position: relative; height: 260px; width: 100%;">
+              <canvas id="moduleChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 3. Tickets by Classification (Span 4) -->
+          <div class="glass-panel analytics-chart-card col-span-4">
+            <div class="analytics-chart-head">
+              <div>
+                <h3 class="analytics-chart-title">Tickets by Classification</h3>
+                <p class="analytics-chart-sub">Composition &amp; nature of submissions</p>
+              </div>
+            </div>
+            <div style="position: relative; height: 245px; width: 100%;">
+              <canvas id="classChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 4. Top 10 Accounts (Span 8) -->
+          <div class="glass-panel analytics-chart-card col-span-8">
+            <div class="analytics-chart-head">
+              <div>
+                <h3 class="analytics-chart-title">Top 10 Accounts (Highest Ticket Volume)</h3>
+                <p class="analytics-chart-sub">Enterprise accounts ranked by submitted ticket count</p>
+              </div>
+            </div>
+            <div style="position: relative; height: 245px; width: 100%;">
+              <canvas id="accountChart"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- CRITICAL & URGENT TICKET MONITORING (Last 7 Days) -->
+        <div class="glass-panel analytics-crit-panel animate-in delay-3">
+          <div class="analytics-crit-head">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <span class="analytics-pulse-badge">Critical &amp; Urgent</span>
+              <h3 style="margin: 0; font-size: 1rem; font-weight: 700;">Submitted Last 7 Days</h3>
+              <span id="critTableCounter" style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;"></span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div class="role-toggle-group">
+                <button class="role-btn active" id="btnCritScopeOpen" onclick="setCritTableScope('Open')">Open Only</button>
+                <button class="role-btn" id="btnCritScopeAll" onclick="setCritTableScope('All')">All (Incl. Closed)</button>
+              </div>
+              <input type="text" id="critSearchInput" class="filter-input" placeholder="Search ticket #, account, subject..." onkeyup="renderCritical7dTable()" style="width: 230px; height: 36px; font-size: 0.82rem;">
+            </div>
+          </div>
+
+          <div class="analytics-crit-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Account</th>
+                  <th>Subject</th>
+                  <th>Module</th>
+                  <th>Classification</th>
+                  <th>Priority</th>
+                  <th>Department</th>
+                  <th>Submission Date</th>
+                  <th>Current Status</th>
+                </tr>
+              </thead>
+              <tbody id="crit7dTableBody"></tbody>
+            </table>
           </div>
         </div>
 
-        <div class="exec-grid-container animate-in delay-3" style="grid-template-columns: 1fr 2fr; gap: 20px;">
-          <div class="glass-panel chart-container-small">
-            <h3 style="margin:0 0 15px 0; font-size:1rem; font-weight:600; color:var(--text-muted); text-transform:uppercase;">Status Overview</h3>
-            <canvas id="statusChart"></canvas>
-          </div>
-          <div class="glass-panel chart-container-small">
-            <h3 style="margin:0 0 15px 0; font-size:1rem; font-weight:600; color:var(--text-muted); text-transform:uppercase;">Top Performers (Resolutions)</h3>
-            <canvas id="agentChart"></canvas>
-          </div>
-        </div>
       </div>
     </div>
   </div> <!-- END SECURE APP WRAPPER -->
@@ -83,14 +178,19 @@
   <script>window.PAGE_ID = 'analytics';</script>
   <script src="../shared.js"></script>
   <script>
+    let chartsObj = { trend: null, module: null, classification: null, account: null };
+    let trendGranularity = 'Daily';
+    let critTableScope = 'Open'; // 'Open' by default; toggleable to 'All'
+    let cachedCritList = [];
+
     window.onThemeToggled = function() {
-      renderNewDashboard();
+      renderAnalyticsDashboard();
     };
 
     window.onGlobalDataReady = function() {
       document.getElementById('dashboardNewContainer').style.display = 'block';
-      populateNewDashDepts();
-      renderNewDashboard();
+      populateAnalyticsDropdowns();
+      renderAnalyticsDashboard();
     };
 
     window.onGlobalDataError = function(err) {
@@ -99,94 +199,274 @@
       cont.innerHTML = `<div class="glass-panel" style="padding:30px; text-align:center; color:#FF3B30;">Error: ${err.message}</div>`;
     };
 
-    let chartsObj = { trend: null, priority: null, status: null, agent: null };
-
-    function populateNewDashDepts() {
-      const dp = new Set();
-      window.allGlobalTickets.forEach(t => { dp.add(t.department ? t.department.name : 'General'); });
-      const select = document.getElementById('newDashDept');
-      select.innerHTML = '<option value="All">All Departments</option>';
-      Array.from(dp).sort().forEach(d => { select.innerHTML += `<option value="${d}">${d}</option>`; });
+    function isTicketClosed(t) {
+      const s = (t.status || '').toLowerCase();
+      return s.includes('clos') && !s.includes('temp');
     }
 
-    function renderNewDashboard() {
-      if (!window.allGlobalTickets || window.allGlobalTickets.length === 0) return;
-
-      const dept = document.getElementById('newDashDept').value;
-      const trend = document.getElementById('newDashTime').value;
-
-      let data = window.allGlobalTickets;
-      if (dept !== 'All') data = data.filter(t => (t.department ? t.department.name : 'General') === dept);
-
-      const openCnt = data.filter(t => !((t.status || '').toLowerCase().includes('clos'))).length;
-      const closedCnt = data.length - openCnt;
-
-      let pCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
-      data.filter(t => !((t.status || '').toLowerCase().includes('clos'))).forEach(t => {
-        const p = (t.priority || '').toLowerCase();
-        if (p.includes('critical')) pCounts.Critical++;
-        else if (p.includes('high') || p.includes('urgent')) pCounts.High++;
-        else if (p.includes('low')) pCounts.Low++;
-        else pCounts.Medium++;
+    function populateAnalyticsDropdowns() {
+      const depts = new Set();
+      const prios = new Set();
+      (window.allGlobalTickets || []).forEach(t => {
+        depts.add(t.department ? t.department.name : 'General');
+        prios.add(t.priority || 'None');
       });
 
-      document.getElementById('newDashMetricsTop').innerHTML = `
-        <div class="metric-card glass-panel"><h3>Total Open</h3><p style="color:#0A84FF">${openCnt}</p></div>
-        <div class="metric-card glass-panel"><h3>Total Closed</h3><p style="color:var(--text-main)">${closedCnt}</p></div>
-        <div class="metric-card glass-panel"><h3>Critical Priority</h3><p style="color:#FF3B30">${pCounts.Critical}</p></div>
-        <div class="metric-card glass-panel"><h3>High Priority</h3><p style="color:#FF9500">${pCounts.High}</p></div>
+      const deptSel = document.getElementById('analyticsDeptFilter');
+      const curDept = deptSel.value || 'All';
+      deptSel.innerHTML = '<option value="All">All Departments</option>';
+      Array.from(depts).sort().forEach(d => {
+        deptSel.innerHTML += `<option value="${d}" ${d === curDept ? 'selected' : ''}>${d}</option>`;
+      });
+
+      const prioOrder = ['Critical', 'Urgent', 'High', 'Medium', 'Low', 'None'];
+      const prioSel = document.getElementById('analyticsPrioFilter');
+      const curPrio = prioSel.value || 'All';
+      prioSel.innerHTML = '<option value="All">All Priorities</option>';
+      Array.from(prios).sort((a, b) => {
+        const ia = prioOrder.findIndex(x => a.toLowerCase().includes(x.toLowerCase()));
+        const ib = prioOrder.findIndex(x => b.toLowerCase().includes(x.toLowerCase()));
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      }).forEach(p => {
+        prioSel.innerHTML += `<option value="${p}" ${p === curPrio ? 'selected' : ''}>${p}</option>`;
+      });
+    }
+
+    function resetAnalyticsFilters() {
+      document.getElementById('analyticsDateFilter').value = '30days';
+      document.getElementById('analyticsDeptFilter').value = 'All';
+      document.getElementById('analyticsPrioFilter').value = 'All';
+      document.getElementById('critSearchInput').value = '';
+      setTrendGranularity('Daily', false);
+      setCritTableScope('Open', false);
+      renderAnalyticsDashboard();
+    }
+
+    function setTrendGranularity(mode, shouldRender = true) {
+      trendGranularity = mode;
+      ['Daily', 'Weekly', 'Monthly'].forEach(m => {
+        const btn = document.getElementById(`btnTrend${m}`);
+        if (btn) {
+          if (m === mode) btn.classList.add('active');
+          else btn.classList.remove('active');
+        }
+      });
+      if (shouldRender) renderAnalyticsDashboard();
+    }
+
+    function setCritTableScope(scope, shouldRender = true) {
+      critTableScope = scope;
+      document.getElementById('btnCritScopeOpen').classList.toggle('active', scope === 'Open');
+      document.getElementById('btnCritScopeAll').classList.toggle('active', scope === 'All');
+      if (shouldRender) renderCritical7dTable();
+    }
+
+    function formatPctDelta(curr, prev, invertColor = false) {
+      if (prev === 0 && curr === 0) return `<span style="color:var(--text-muted);">0.0% vs prior period</span>`;
+      if (prev === 0) return `<span style="color:${invertColor ? '#FF3B30' : '#34C759'};">+100% <span style="color:var(--text-muted); font-weight:500;">vs prior period</span></span>`;
+      const pct = (((curr - prev) / prev) * 100).toFixed(1);
+      const isUp = curr >= prev;
+      const color = isUp ? (invertColor ? '#FF3B30' : '#34C759') : (invertColor ? '#34C759' : '#FF3B30');
+      const arrow = isUp ? '▲' : '▼';
+      return `<span style="color:${color};">${arrow} ${isUp ? '+' : ''}${pct}% <span style="color:var(--text-muted); font-weight:500;">vs prior period</span></span>`;
+    }
+
+    function renderAnalyticsDashboard() {
+      if (!window.allGlobalTickets || window.allGlobalTickets.length === 0) return;
+
+      const dateWin = document.getElementById('analyticsDateFilter').value;
+      const deptVal = document.getElementById('analyticsDeptFilter').value;
+      const prioVal = document.getElementById('analyticsPrioFilter').value;
+
+      // 1. Filter by Department & Priority first (includes both open and closed tickets)
+      const deptPrioFiltered = window.allGlobalTickets.filter(t => {
+        const dName = t.department ? t.department.name : 'General';
+        const pName = t.priority || 'None';
+        return (deptVal === 'All' || dName === deptVal) && (prioVal === 'All' || pName === prioVal);
+      });
+
+      const nowMs = Date.now();
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const cutoff7d = nowMs - (7 * DAY_MS);
+      const cutoff14d = nowMs - (14 * DAY_MS);
+
+      let winMs = null;
+      if (dateWin === '7days') winMs = nowMs - (7 * DAY_MS);
+      else if (dateWin === '30days') winMs = nowMs - (30 * DAY_MS);
+
+      // Window-filtered tickets (all submitted in window, including closed)
+      const windowTickets = winMs
+        ? deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= winMs)
+        : deptPrioFiltered;
+
+      // 2. Compute 5 KPI Metrics
+      // KPI 1: Total Open Tickets (all currently open tickets in selected dept/priority)
+      const totalOpenTickets = deptPrioFiltered.filter(t => !isTicketClosed(t));
+      const openInWindow = windowTickets.filter(t => !isTicketClosed(t)).length;
+
+      // KPI 2: Received (7D) vs Previous 7D (ALL tickets submitted, including closed)
+      const received7d = deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= cutoff7d).length;
+      const receivedPrev7d = deptPrioFiltered.filter(t => {
+        if (!t.createdTime) return false;
+        const ms = new Date(t.createdTime).getTime();
+        return ms >= cutoff14d && ms < cutoff7d;
+      }).length;
+
+      // KPI 3: Closed (7D) vs Previous 7D
+      const closed7d = deptPrioFiltered.filter(t => isTicketClosed(t) && t.closedTime && new Date(t.closedTime).getTime() >= cutoff7d).length;
+      const closedPrev7d = deptPrioFiltered.filter(t => {
+        if (!isTicketClosed(t) || !t.closedTime) return false;
+        const ms = new Date(t.closedTime).getTime();
+        return ms >= cutoff14d && ms < cutoff7d;
+      }).length;
+
+      // KPI 4: Open in Selected Window
+      const activePct = deptPrioFiltered.length > 0 ? ((totalOpenTickets.length / deptPrioFiltered.length) * 100).toFixed(0) : 0;
+
+      // KPI 5: Critical & Urgent Submitted Last 7D (all submitted, including closed) vs Previous 7D
+      const isCritOrUrgent = (t) => {
+        const pl = (t.priority || '').toLowerCase();
+        return pl.includes('critical') || pl.includes('urgent');
+      };
+      const crit7dAll = deptPrioFiltered.filter(t => isCritOrUrgent(t) && t.createdTime && new Date(t.createdTime).getTime() >= cutoff7d);
+      const critPrev7d = deptPrioFiltered.filter(t => {
+        if (!isCritOrUrgent(t) || !t.createdTime) return false;
+        const ms = new Date(t.createdTime).getTime();
+        return ms >= cutoff14d && ms < cutoff7d;
+      }).length;
+
+      document.getElementById('analyticsKpiGrid').innerHTML = `
+        <div class="glass-panel analytics-kpi-card">
+          <div class="analytics-kpi-top">
+            <span class="analytics-kpi-label">Total Open Tickets</span>
+            <span style="color:#0A84FF; font-size:1.1rem;">●</span>
+          </div>
+          <div class="analytics-kpi-val">${totalOpenTickets.length.toLocaleString()}</div>
+          <div class="analytics-kpi-sub" style="color:var(--text-muted);">${openInWindow.toLocaleString()} open created in selected window</div>
+        </div>
+
+        <div class="glass-panel analytics-kpi-card">
+          <div class="analytics-kpi-top">
+            <span class="analytics-kpi-label">Received (Last 7D)</span>
+            <span style="color:#34C759; font-size:1.1rem;">📥</span>
+          </div>
+          <div class="analytics-kpi-val">${received7d.toLocaleString()}</div>
+          <div class="analytics-kpi-sub">${formatPctDelta(received7d, receivedPrev7d, false)}</div>
+        </div>
+
+        <div class="glass-panel analytics-kpi-card">
+          <div class="analytics-kpi-top">
+            <span class="analytics-kpi-label">Closed (Last 7D)</span>
+            <span style="color:#5856D6; font-size:1.1rem;">✅</span>
+          </div>
+          <div class="analytics-kpi-val">${closed7d.toLocaleString()}</div>
+          <div class="analytics-kpi-sub">${formatPctDelta(closed7d, closedPrev7d, false)}</div>
+        </div>
+
+        <div class="glass-panel analytics-kpi-card">
+          <div class="analytics-kpi-top">
+            <span class="analytics-kpi-label">Open in Window</span>
+            <span style="color:#FF9500; font-size:1.1rem;">⏳</span>
+          </div>
+          <div class="analytics-kpi-val">${openInWindow.toLocaleString()}</div>
+          <div class="analytics-kpi-sub" style="color:#FF9500;">${activePct}% of cached backlog active</div>
+        </div>
+
+        <div class="glass-panel analytics-kpi-card kpi-crit">
+          <div class="analytics-kpi-top">
+            <span class="analytics-kpi-label" style="color:#FF3B30;">Critical &amp; Urgent (7D)</span>
+            <span style="color:#FF3B30; font-size:1.1rem;">🚨</span>
+          </div>
+          <div class="analytics-kpi-val">${crit7dAll.length.toLocaleString()}</div>
+          <div class="analytics-kpi-sub">${formatPctDelta(crit7dAll.length, critPrev7d, true)}</div>
+        </div>
       `;
 
+      // Chart Styling Defaults
       const isLight = document.body.classList.contains('light-mode');
-      Chart.defaults.color = isLight ? '#86868b' : '#94a3b8';
+      Chart.defaults.color = isLight ? '#64748b' : '#94a3b8';
       Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
       Chart.defaults.font.weight = '500';
-
-      const gridColor = isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.04)';
+      const gridColor = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
       const cardBgColor = isLight ? '#ffffff' : '#1e293b';
 
-      let labels = []; let openData = []; let closedData = [];
+      // 3. CHART 1: TICKET VOLUME TRENDS (All submitted incl. closed vs. Closed)
+      let tLabels = [];
+      let receivedSeries = [];
+      let closedSeries = [];
       const now = new Date();
 
-      if (trend === 'Weekly') {
-        for (let i = 6; i >= 0; i--) {
+      if (trendGranularity === 'Daily') {
+        const daysBack = dateWin === '7days' ? 7 : 30;
+        document.getElementById('trendChartSubtitle').innerText = `Daily received (all incl. closed) vs. closed over last ${daysBack} days`;
+        for (let i = daysBack - 1; i >= 0; i--) {
           const d = new Date(now); d.setDate(d.getDate() - i);
-          labels.push(d.toLocaleDateString('en-US', { weekday: 'short' }));
-          const start = new Date(d.setHours(0, 0, 0, 0)); const end = new Date(d.setHours(23, 59, 59, 999));
-          openData.push(data.filter(t => { const cd = new Date(t.createdTime); return cd >= start && cd <= end; }).length);
-          closedData.push(data.filter(t => { const cd = t.closedTime ? new Date(t.closedTime) : null; return cd && cd >= start && cd <= end; }).length);
+          tLabels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+          const s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
+          const e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
+          receivedSeries.push(deptPrioFiltered.filter(t => {
+            if (!t.createdTime) return false;
+            const ms = new Date(t.createdTime).getTime();
+            return ms >= s && ms <= e;
+          }).length);
+          closedSeries.push(deptPrioFiltered.filter(t => {
+            if (!isTicketClosed(t) || !t.closedTime) return false;
+            const ms = new Date(t.closedTime).getTime();
+            return ms >= s && ms <= e;
+          }).length);
         }
-      } else if (trend === 'Monthly') {
-        for (let i = 3; i >= 0; i--) {
-          labels.push(`Week ${4 - i}`);
-          const start = new Date(now.getTime() - ((i + 1) * 7 * 24 * 60 * 60 * 1000));
-          const end = new Date(now.getTime() - (i * 7 * 24 * 60 * 60 * 1000));
-          openData.push(data.filter(t => { const cd = new Date(t.createdTime); return cd >= start && cd <= end; }).length);
-          closedData.push(data.filter(t => { const cd = t.closedTime ? new Date(t.closedTime) : null; return cd && cd >= start && cd <= end; }).length);
+      } else if (trendGranularity === 'Weekly') {
+        const weeksBack = 8;
+        document.getElementById('trendChartSubtitle').innerText = `Weekly received (all incl. closed) vs. closed over last ${weeksBack} weeks`;
+        for (let i = weeksBack - 1; i >= 0; i--) {
+          const endMs = nowMs - (i * 7 * DAY_MS);
+          const startMs = endMs - (7 * DAY_MS);
+          const lblDate = new Date(startMs);
+          tLabels.push(`Wk of ${lblDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
+          receivedSeries.push(deptPrioFiltered.filter(t => {
+            if (!t.createdTime) return false;
+            const ms = new Date(t.createdTime).getTime();
+            return ms >= startMs && ms < endMs;
+          }).length);
+          closedSeries.push(deptPrioFiltered.filter(t => {
+            if (!isTicketClosed(t) || !t.closedTime) return false;
+            const ms = new Date(t.closedTime).getTime();
+            return ms >= startMs && ms < endMs;
+          }).length);
         }
-      } else if (trend === 'Yearly') {
-        for (let i = 5; i >= 0; i--) {
+      } else {
+        const monthsBack = 6;
+        document.getElementById('trendChartSubtitle').innerText = `Monthly received (all incl. closed) vs. closed over last ${monthsBack} months`;
+        for (let i = monthsBack - 1; i >= 0; i--) {
           const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-          labels.push(d.toLocaleDateString('en-US', { month: 'short' }));
-          openData.push(data.filter(t => { const cd = new Date(t.createdTime); return cd.getMonth() === d.getMonth() && cd.getFullYear() === d.getFullYear(); }).length);
-          closedData.push(data.filter(t => { const cd = t.closedTime ? new Date(t.closedTime) : null; return cd && cd.getMonth() === d.getMonth() && cd.getFullYear() === d.getFullYear(); }).length);
+          tLabels.push(d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }));
+          receivedSeries.push(deptPrioFiltered.filter(t => {
+            if (!t.createdTime) return false;
+            const cd = new Date(t.createdTime);
+            return cd.getMonth() === d.getMonth() && cd.getFullYear() === d.getFullYear();
+          }).length);
+          closedSeries.push(deptPrioFiltered.filter(t => {
+            if (!isTicketClosed(t) || !t.closedTime) return false;
+            const cd = new Date(t.closedTime);
+            return cd.getMonth() === d.getMonth() && cd.getFullYear() === d.getFullYear();
+          }).length);
         }
       }
 
       const trendCtx = document.getElementById('trendChart').getContext('2d');
-      const gradBlue = trendCtx.createLinearGradient(0, 0, 0, 350);
-      gradBlue.addColorStop(0, 'rgba(10, 132, 255, 0.5)');
+      const gradBlue = trendCtx.createLinearGradient(0, 0, 0, 260);
+      gradBlue.addColorStop(0, 'rgba(10, 132, 255, 0.35)');
       gradBlue.addColorStop(1, 'rgba(10, 132, 255, 0.0)');
 
-      const gradIndigo = trendCtx.createLinearGradient(0, 0, 0, 350);
-      gradIndigo.addColorStop(0, 'rgba(88, 86, 214, 0.5)');
-      gradIndigo.addColorStop(1, 'rgba(88, 86, 214, 0.0)');
+      const gradGreen = trendCtx.createLinearGradient(0, 0, 0, 260);
+      gradGreen.addColorStop(0, 'rgba(52, 199, 89, 0.30)');
+      gradGreen.addColorStop(1, 'rgba(52, 199, 89, 0.0)');
 
       drawChart('trend', 'trendChart', 'line', {
-        labels: labels,
+        labels: tLabels,
         datasets: [
-          { label: 'New Tickets', data: openData, borderColor: '#0A84FF', backgroundColor: gradBlue, fill: true, tension: 0.4, borderWidth: 3, pointRadius: 0, pointHoverRadius: 6 },
-          { label: 'Closed Tickets', data: closedData, borderColor: '#5856D6', backgroundColor: gradIndigo, fill: true, tension: 0.4, borderWidth: 3, pointRadius: 0, pointHoverRadius: 6 }
+          { label: 'Tickets Received', data: receivedSeries, borderColor: '#0A84FF', backgroundColor: gradBlue, fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5 },
+          { label: 'Tickets Closed', data: closedSeries, borderColor: '#34C759', backgroundColor: gradGreen, fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5 }
         ]
       }, {
         responsive: true, maintainAspectRatio: false,
@@ -194,30 +474,83 @@
         plugins: { legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } } },
         scales: {
           x: { grid: { display: false }, border: { display: false } },
-          y: { grid: { color: gridColor, drawBorder: false }, border: { display: false }, beginAtZero: true }
+          y: { grid: { color: gridColor }, border: { display: false }, beginAtZero: true }
         }
       });
 
-      drawChart('priority', 'priorityChart', 'doughnut', {
-        labels: ['Critical', 'High', 'Medium', 'Low'],
+      // 4. CHART 2: TOP MODULES BY TICKET VOLUME
+      const modCounts = {};
+      windowTickets.forEach(t => {
+        const m = (t.module && t.module.trim() !== '' && t.module !== 'N/A' && t.module !== 'General') ? t.module.trim() : 'Unspecified';
+        modCounts[m] = (modCounts[m] || 0) + 1;
+      });
+      const topModules = Object.entries(modCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+      drawChart('module', 'moduleChart', 'bar', {
+        labels: topModules.map(x => x[0]),
         datasets: [{
-          data: [pCounts.Critical, pCounts.High, pCounts.Medium, pCounts.Low],
-          backgroundColor: ['#FF3B30', '#FF9500', '#FFCC00', '#34C759'],
-          borderWidth: 4,
-          borderColor: cardBgColor,
-          hoverOffset: 10,
-          borderRadius: 5
+          label: 'Tickets',
+          data: topModules.map(x => x[1]),
+          backgroundColor: '#0A84FF',
+          borderRadius: 6,
+          barPercentage: 0.65
         }]
       }, {
-        responsive: true, maintainAspectRatio: false, cutout: '75%',
-        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } } }
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: gridColor }, border: { display: false }, beginAtZero: true },
+          y: { grid: { display: false }, border: { display: false } }
+        }
       });
 
-      let sCounts = {};
-      data.filter(t => !((t.status || '').toLowerCase().includes('clos'))).forEach(t => { sCounts[t.status || 'Open'] = (sCounts[t.status || 'Open'] || 0) + 1; });
-      drawChart('status', 'statusChart', 'bar', {
-        labels: Object.keys(sCounts),
-        datasets: [{ label: 'Tickets', data: Object.values(sCounts), backgroundColor: '#5856D6', borderRadius: 8, barPercentage: 0.6 }]
+      // 5. CHART 3: TICKETS BY CLASSIFICATION
+      const classCounts = {};
+      windowTickets.forEach(t => {
+        const c = (t.classification && t.classification.trim() !== '' && t.classification !== 'N/A') ? t.classification.trim() : 'Unclassified';
+        classCounts[c] = (classCounts[c] || 0) + 1;
+      });
+      const sortedClass = Object.entries(classCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const classTotal = sortedClass.reduce((acc, x) => acc + x[1], 0);
+      const classPalette = ['#EC4899', '#0A84FF', '#34C759', '#FF9500', '#AF52DE', '#64748B'];
+
+      drawChart('classification', 'classChart', 'doughnut', {
+        labels: sortedClass.map(([k, v]) => {
+          const pct = classTotal > 0 ? Math.round((v / classTotal) * 100) : 0;
+          return `${k} (${pct}%)`;
+        }),
+        datasets: [{
+          data: sortedClass.map(x => x[1]),
+          backgroundColor: classPalette.slice(0, sortedClass.length),
+          borderWidth: 3,
+          borderColor: cardBgColor,
+          hoverOffset: 8
+        }]
+      }, {
+        responsive: true, maintainAspectRatio: false, cutout: '68%',
+        plugins: {
+          legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { size: 11 } } }
+        }
+      });
+
+      // 6. CHART 4: TOP 10 ACCOUNTS (Strictly Top 10)
+      const acctCounts = {};
+      windowTickets.forEach(t => {
+        const c = (t.clientName && t.clientName.trim() !== '' && t.clientName !== 'Unknown') ? t.clientName.trim() : 'Unknown Client';
+        acctCounts[c] = (acctCounts[c] || 0) + 1;
+      });
+      const top10Accounts = Object.entries(acctCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+      drawChart('account', 'accountChart', 'bar', {
+        labels: top10Accounts.map(x => x[0]),
+        datasets: [{
+          label: 'Tickets',
+          data: top10Accounts.map(x => x[1]),
+          backgroundColor: '#3B82F6',
+          borderRadius: 6,
+          barPercentage: 0.6
+        }]
       }, {
         responsive: true, maintainAspectRatio: false,
         plugins: { legend: { display: false } },
@@ -227,22 +560,72 @@
         }
       });
 
-      let aCounts = {};
-      data.filter(t => (t.status || '').toLowerCase().includes('clos')).forEach(t => {
-        const a = t.assignee ? t.assignee.fullName : 'Unassigned';
-        aCounts[a] = (aCounts[a] || 0) + 1;
+      // 7. Store Critical & Urgent 7D list (sorted newest first) and render bottom table
+      cachedCritList = crit7dAll.sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
+      renderCritical7dTable();
+    }
+
+    function renderCritical7dTable() {
+      const q = (document.getElementById('critSearchInput').value || '').toLowerCase().trim();
+
+      let list = cachedCritList.filter(t => {
+        if (critTableScope === 'Open' && isTicketClosed(t)) return false;
+        if (!q) return true;
+        const tNum = String(t.ticketNumber || '').toLowerCase();
+        const acct = (t.clientName || '').toLowerCase();
+        const subj = (t.subject || '').toLowerCase();
+        const mod = (t.module || '').toLowerCase();
+        return tNum.includes(q) || acct.includes(q) || subj.includes(q) || mod.includes(q);
       });
-      const topAgents = Object.entries(aCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      drawChart('agent', 'agentChart', 'bar', {
-        labels: topAgents.map(a => a[0].split(' ')[0]),
-        datasets: [{ label: 'Resolved', data: topAgents.map(a => a[1]), backgroundColor: '#34C759', borderRadius: 8, barPercentage: 0.6 }]
-      }, {
-        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { grid: { color: gridColor }, border: { display: false }, beginAtZero: true },
-          y: { grid: { display: false }, border: { display: false } }
-        }
+
+      const totalMatching = list.length;
+      const cappedList = list.slice(0, 10); // Keep section limit to 10 tickets with scrollable body
+
+      const counterEl = document.getElementById('critTableCounter');
+      if (counterEl) {
+        counterEl.innerText = totalMatching > 10
+          ? `(Showing latest 10 of ${totalMatching} matching tickets)`
+          : `(${totalMatching} ${totalMatching === 1 ? 'ticket' : 'tickets'})`;
+      }
+
+      const tbody = document.getElementById('crit7dTableBody');
+      tbody.innerHTML = '';
+
+      if (cappedList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 36px; color: var(--text-muted);">No Critical or Urgent tickets match this filter.</td></tr>`;
+        return;
+      }
+
+      cappedList.forEach(t => {
+        const closed = isTicketClosed(t);
+        const p = t.priority || '-';
+        const pl = p.toLowerCase();
+        const prioBadge = pl.includes('critical')
+          ? `<span class="priority-badge" style="background-color:#FF3B30; color:#fff;">${p}</span>`
+          : `<span class="priority-badge" style="background-color:#FF9500; color:#fff;">${p}</span>`;
+
+        const statusPill = closed
+          ? `<span style="display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:700; background:rgba(148,163,184,0.16); color:var(--text-muted);">● ${t.status || 'Closed'}</span>`
+          : `<span style="display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:0.75rem; font-weight:700; background:rgba(255,149,0,0.16); color:#FF9500;">● ${t.status || 'Open'}</span>`;
+
+        const modStr = (t.module && t.module !== 'N/A' && t.module !== 'General') ? t.module : '-';
+        const clsStr = (t.classification && t.classification !== 'N/A') ? t.classification : '-';
+        const deptStr = t.department ? t.department.name : 'General';
+        const dateStr = t.createdTime ? tableDateFmt.format(new Date(t.createdTime)) : '-';
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber}</a></td>
+          <td><strong>${t.clientName || 'Unknown'}</strong></td>
+          <td style="max-width: 280px;">${t.subject || '-'}</td>
+          <td style="color:var(--text-muted); font-size:0.82rem;">${modStr}</td>
+          <td><span class="dept-badge">${clsStr}</span></td>
+          <td>${prioBadge}</td>
+          <td style="color:var(--text-muted); font-size:0.82rem;">${deptStr}</td>
+          <td style="white-space:nowrap; font-size:0.82rem;">${dateStr}</td>
+          <td>${statusPill}</td>
+        `;
+        tbody.appendChild(tr);
       });
     }
 
