@@ -233,7 +233,6 @@
           </div>
         </div>
         
-        <!-- Fix 2: Dev Role Toggle on Tickets View -->
         <div class="filter-group" id="ticketsRoleToggleGroup" style="display: none; align-items: center; justify-content: flex-end; padding-bottom: 5px;">
            <div class="role-toggle-group">
               <button class="role-btn active" id="btnRoleTicketsAll" onclick="setTicketsRoleFilter('All')">All</button>
@@ -303,7 +302,7 @@
       
       <div class="section-title animate-in delay-1">Admin Configuration: Development Team Mapping</div>
       <div class="glass-panel animate-in delay-1" style="padding: 20px; margin-bottom: 30px; position: relative; z-index: 50;">
-         <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">Map assignees to roles. This controls the Developer/Tester/Other filters on the Development reports. <span id="roleSaveStatus" style="margin-left: 12px; color: #34C759; font-weight: 600; display: none;"></span></p>
+         <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">Map assignees to roles. Synced to Google Drive for the whole team. <span id="roleSaveStatus" style="margin-left: 12px; color: #34C759; font-weight: 600; display: none;"></span></p>
          
          <div style="display: flex; gap: 20px; margin-top: 15px; flex-wrap: wrap;">
             
@@ -316,9 +315,7 @@
                
                <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
                  <div class="select-btn filter-input" id="devAgentSelectBtn" onclick="toggleDropdown('adminDevDropdown')" style="display:none;"></div>
-                 <div class="tag-dropdown" id="adminDevDropdown">
-                    <!-- Populated via JS -->
-                 </div>
+                 <div class="tag-dropdown" id="adminDevDropdown"></div>
                </div>
             </div>
 
@@ -331,9 +328,7 @@
                
                <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
                  <div class="select-btn filter-input" id="qaAgentSelectBtn" onclick="toggleDropdown('adminQaDropdown')" style="display:none;"></div>
-                 <div class="tag-dropdown" id="adminQaDropdown">
-                    <!-- Populated via JS -->
-                 </div>
+                 <div class="tag-dropdown" id="adminQaDropdown"></div>
                </div>
             </div>
             
@@ -351,8 +346,7 @@
               <th>Manually Edit: Issue Resolved Time</th>
             </tr>
           </thead>
-          <tbody id="adminTableBody">
-          </tbody>
+          <tbody id="adminTableBody"></tbody>
         </table>
       </div>
     </div>
@@ -462,12 +456,10 @@
         </div>
       </div>
 
-      <!-- Sync Notice Banner if Apps Script hasn't been updated & refreshed yet -->
       <div id="slaSyncWarning" class="glass-panel" style="display:none; padding: 12px 20px; margin-bottom: 16px; border-left: 4px solid #FF9500; background: rgba(255, 149, 0, 0.12); font-size: 0.88rem; color: var(--text-main);">
         ⚠️ <strong>Backend Sync Required:</strong> Zoho's list API omits <code>Agent Responded Time</code> unless the updated <code>code.gs</code> is deployed. Deploy the updated <code>code.gs</code> and press <strong>Alt + R</strong> (Admin PIN) once to populate exact Zoho Agent Responded timestamps.
       </div>
 
-      <!-- Compact Summary KPI Strip (clicking jumps & expands that section) -->
       <div class="sla-summary-strip animate-in delay-1">
         <div class="glass-panel sla-kpi-mini" style="border-left: 4px solid #FF3B30;" onclick="focusSlaSection('sec1')">
           <div>
@@ -492,7 +484,7 @@
         </div>
       </div>
 
-      <!-- SEC1: COLLAPSIBLE ACCORDION (Minimized by default) -->
+      <!-- SEC1: COLLAPSIBLE ACCORDION -->
       <div class="glass-panel sla-accordion animate-in delay-1" id="slaAccordion_sec1">
         <div class="sla-accordion-header" onclick="toggleSlaSection('sec1')">
           <div class="sla-acc-left">
@@ -555,7 +547,7 @@
         </div>
       </div>
 
-      <!-- SEC2: COLLAPSIBLE ACCORDION (Minimized by default) -->
+      <!-- SEC2: COLLAPSIBLE ACCORDION -->
       <div class="glass-panel sla-accordion animate-in delay-2" id="slaAccordion_sec2">
         <div class="sla-accordion-header" onclick="toggleSlaSection('sec2')">
           <div class="sla-acc-left">
@@ -618,7 +610,7 @@
         </div>
       </div>
 
-      <!-- SEC3: COLLAPSIBLE ACCORDION (Minimized by default) -->
+      <!-- SEC3: COLLAPSIBLE ACCORDION -->
       <div class="glass-panel sla-accordion animate-in delay-3" id="slaAccordion_sec3">
         <div class="sla-accordion-header" onclick="toggleSlaSection('sec3')">
           <div class="sla-acc-left">
@@ -1123,12 +1115,11 @@
     }
 
 
-    // Fix 2: Add Logic for Ticket View Roles
     function setTicketsRoleFilter(role) {
-        state.tickets.roleFilter = role;
-        document.querySelectorAll('#ticketsRoleToggleGroup .role-btn').forEach(b => b.classList.remove('active'));
-        document.getElementById(`btnRoleTickets${role}`).classList.add('active');
-        applyTicketsFilters();
+      state.tickets.roleFilter = role;
+      document.querySelectorAll('#ticketsRoleToggleGroup .role-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`btnRoleTickets${role}`).classList.add('active');
+      applyTicketsFilters();
     }
 
     function initTicketsView(filterType, filterValue) {
@@ -1177,7 +1168,6 @@
               document.getElementById('btnSupportSla').style.display = 'inline-flex';
           }
           
-          // Show Role toggle only for Development
           if (val === 'Development') {
               document.getElementById('ticketsRoleToggleGroup').style.display = 'flex';
           } else {
@@ -1229,7 +1219,6 @@
         if(dS){ const [y,m,d]=dS.split('-'); pD = pD && (cD >= getMidnightET(y,m,d)); }
         if(dE){ const [y,m,d]=dE.split('-'); pD = pD && (cD <= new Date(getMidnightET(y,m,d).getTime()+86399999)); }
         
-        // Filter by Role logic
         let roleMatch = true;
         if (state.tickets.roleFilter && state.tickets.roleFilter !== 'All') {
             roleMatch = getRoleForAssignee(asn) === state.tickets.roleFilter;
@@ -1241,11 +1230,11 @@
     }
 
     function clearTicketsFilters() { 
-        document.getElementById('ticketsDateStart')._flatpickr.clear(); 
-        document.getElementById('ticketsDateEnd')._flatpickr.clear(); 
-        document.querySelectorAll('#view-tickets .select-dropdown input').forEach(c=>c.checked=false); 
-        setTicketsRoleFilter('All');
-        applyTicketsFilters(); 
+      document.getElementById('ticketsDateStart')._flatpickr.clear(); 
+      document.getElementById('ticketsDateEnd')._flatpickr.clear(); 
+      document.querySelectorAll('#view-tickets .select-dropdown input').forEach(c=>c.checked=false); 
+      setTicketsRoleFilter('All');
+      applyTicketsFilters(); 
     }
     
     function renderTicketsTable() {
@@ -1266,80 +1255,77 @@
     }
 
 
-    // Fix 2: Tag-based logic for Admin Dev Roles
+    // Shared Drive-Synced Admin Dev Roles & Resolved Times
     function renderRoleTags(roleType) {
-        const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
-        const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
-        const container = document.getElementById(containerId);
-        const list = roleType === 'dev' ? roles.dev : roles.qa;
-        
-        // Keep the input field
-        const input = container.querySelector('.tag-input');
-        
-        // Remove existing tags
-        container.querySelectorAll('.tag').forEach(el => el.remove());
-        
-        // Insert tags before input
-        list.forEach(name => {
-            const tag = document.createElement('div');
-            tag.className = 'tag';
-            tag.innerHTML = `${name} <span class="remove-tag" onclick="removeRoleTag('${roleType}', '${name}', event)">×</span>`;
-            container.insertBefore(tag, input);
-        });
+      const roles = getSharedDevRoles();
+      const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
+      const container = document.getElementById(containerId);
+      const list = roleType === 'dev' ? (roles.dev || []) : (roles.qa || []);
+      
+      const input = container.querySelector('.tag-input');
+      container.querySelectorAll('.tag').forEach(el => el.remove());
+      
+      list.forEach(name => {
+        const tag = document.createElement('div');
+        tag.className = 'tag';
+        tag.innerHTML = `${name} <span class="remove-tag" onclick="removeRoleTag('${roleType}', '${name}', event)">×</span>`;
+        container.insertBefore(tag, input);
+      });
     }
     
     function removeRoleTag(roleType, nameToRemove, event) {
-        event.stopPropagation();
-        const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
-        roles[roleType] = roles[roleType].filter(n => n !== nameToRemove);
-        localStorage.setItem('sandbox_dev_roles', JSON.stringify(roles));
-        renderRoleTags(roleType);
-        
-        // Re-render the dropdowns to remove the disabled state
-        renderAdminView();
-        
-        const statusEl = document.getElementById('roleSaveStatus');
-        statusEl.innerText = "Updated!";
-        statusEl.style.display = 'inline';
-        setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
+      event.stopPropagation();
+      const roles = getSharedDevRoles();
+      const updatedRoles = {
+        dev: [...(roles.dev || [])],
+        qa: [...(roles.qa || [])]
+      };
+      updatedRoles[roleType] = updatedRoles[roleType].filter(n => n !== nameToRemove);
+      const updatedCfg = {
+        devRoles: updatedRoles,
+        customResolvedTimes: { ...getSharedResolvedTimes() }
+      };
+      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
+      renderRoleTags(roleType);
+      renderAdminView();
     }
     
     function addRoleTag(roleType, nameToAdd) {
-        const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
-        
-        // Ensure it's not already in either list to prevent duplicates
-        if (roles.dev.includes(nameToAdd) || roles.qa.includes(nameToAdd)) return;
-        
-        roles[roleType].push(nameToAdd);
-        localStorage.setItem('sandbox_dev_roles', JSON.stringify(roles));
-        renderRoleTags(roleType);
-        
-        // Re-render the dropdowns to reflect the newly disabled item
-        renderAdminView();
-        
-        // Close dropdown
-        document.querySelectorAll('.tag-dropdown').forEach(el => el.classList.remove('active'));
-        
-        const statusEl = document.getElementById('roleSaveStatus');
-        statusEl.innerText = "Updated!";
-        statusEl.style.display = 'inline';
-        setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
+      const roles = getSharedDevRoles();
+      const updatedRoles = {
+        dev: [...(roles.dev || [])],
+        qa: [...(roles.qa || [])]
+      };
+      if (updatedRoles.dev.includes(nameToAdd) || updatedRoles.qa.includes(nameToAdd)) return;
+      
+      updatedRoles[roleType].push(nameToAdd);
+      const updatedCfg = {
+        devRoles: updatedRoles,
+        customResolvedTimes: { ...getSharedResolvedTimes() }
+      };
+      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
+      renderRoleTags(roleType);
+      renderAdminView();
+      document.querySelectorAll('.tag-dropdown').forEach(el => el.classList.remove('active'));
     }
 
     function saveResolvedTime(ticketId, val) {
-      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
-      customResolvedTimes[ticketId] = val;
-      localStorage.setItem('sandbox_custom_resolved_times', JSON.stringify(customResolvedTimes));
+      const updatedResolved = { ...getSharedResolvedTimes() };
+      updatedResolved[ticketId] = val;
+      const updatedCfg = {
+        devRoles: { ...getSharedDevRoles() },
+        customResolvedTimes: updatedResolved
+      };
+      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
     }
 
     function renderAdminView() {
-      // Setup dynamic Assignee Dropdowns for mapping
       const allAgents = new Set();
       window.allGlobalTickets.forEach(t => {
-          if (t.assignee && t.assignee.fullName) allAgents.add(t.assignee.fullName);
+        if (t.assignee && t.assignee.fullName) allAgents.add(t.assignee.fullName);
       });
       
-      const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+      const roles = getSharedDevRoles();
       const devDropdown = document.getElementById('adminDevDropdown');
       const qaDropdown = document.getElementById('adminQaDropdown');
       
@@ -1347,20 +1333,19 @@
       qaDropdown.innerHTML = '';
       
       Array.from(allAgents).sort().forEach(agent => {
-          const isSelectedDev = roles.dev.includes(agent);
-          const isSelectedQa = roles.qa.includes(agent);
-          const isTaken = isSelectedDev || isSelectedQa;
-          
-          devDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('dev', '${agent}')"`}>${agent} ${isSelectedDev ? '✓' : ''}</div>`;
-          qaDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('qa', '${agent}')"`}>${agent} ${isSelectedQa ? '✓' : ''}</div>`;
+        const isSelectedDev = (roles.dev || []).includes(agent);
+        const isSelectedQa = (roles.qa || []).includes(agent);
+        const isTaken = isSelectedDev || isSelectedQa;
+        
+        devDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('dev', '${agent}')"`}>${agent} ${isSelectedDev ? '✓' : ''}</div>`;
+        qaDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('qa', '${agent}')"`}>${agent} ${isSelectedQa ? '✓' : ''}</div>`;
       });
       
       renderRoleTags('dev');
       renderRoleTags('qa');
 
-      // Rest of Admin View (Resolved Times)
       const jan1 = new Date('2026-01-01T00:00:00');
-      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
+      let customResolvedTimes = getSharedResolvedTimes();
       let cData = window.allGlobalTickets.filter(t => {
         const cD = new Date(t.createdTime);
         if (cD < jan1) return false;
@@ -1390,8 +1375,8 @@
       const tbody = document.getElementById('aiSearchTableBody');
 
       if (isReRender) {
-          renderAiTable();
-          return;
+        renderAiTable();
+        return;
       }
       
       const query = inputEl.value.trim();
@@ -1523,63 +1508,63 @@
     }
 
     function populateAnomalyDropdowns() {
-        const dp = new Set();
-        state.anomaly.data.forEach(a => {
-            if (a.ticket.id !== 'N/A') dp.add(a.ticket.department ? a.ticket.department.name : 'General');
-        });
-        const el = document.getElementById('anomalyDeptDropdown');
-        el.innerHTML = '';
-        Array.from(dp).sort().forEach(v => {
-            el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="applyAnomalyFilters()"> ${v}</label>`;
-        });
+      const dp = new Set();
+      state.anomaly.data.forEach(a => {
+        if (a.ticket.id !== 'N/A') dp.add(a.ticket.department ? a.ticket.department.name : 'General');
+      });
+      const el = document.getElementById('anomalyDeptDropdown');
+      el.innerHTML = '';
+      Array.from(dp).sort().forEach(v => {
+        el.innerHTML += `<label><input type="checkbox" value="${v}" onchange="applyAnomalyFilters()"> ${v}</label>`;
+      });
     }
 
     function setAnomalyFilter(type) {
-        state.anomaly.filterType = type;
-        applyAnomalyFilters();
+      state.anomaly.filterType = type;
+      applyAnomalyFilters();
     }
 
     function applyAnomalyFilters() {
-        const sD = Array.from(document.querySelectorAll('#anomalyDeptDropdown input:checked')).map(c=>c.value);
-        document.getElementById('anomalyDeptLabel').innerText = sD.length ? `${sD.length} Selected` : 'All Departments';
+      const sD = Array.from(document.querySelectorAll('#anomalyDeptDropdown input:checked')).map(c=>c.value);
+      document.getElementById('anomalyDeptLabel').innerText = sD.length ? `${sD.length} Selected` : 'All Departments';
 
-        let deptFiltered = state.anomaly.data.filter(a => {
-            if (a.ticket.id === 'N/A') return true; 
-            const dept = a.ticket.department ? a.ticket.department.name : 'General';
-            return sD.length === 0 || sD.includes(dept);
-        });
+      let deptFiltered = state.anomaly.data.filter(a => {
+        if (a.ticket.id === 'N/A') return true; 
+        const dept = a.ticket.department ? a.ticket.department.name : 'General';
+        return sD.length === 0 || sD.includes(dept);
+      });
 
-        const mismatchCount = deptFiltered.filter(a => a.type === 'Priority Mismatch').length;
-        const neglectedCount = deptFiltered.filter(a => a.type === 'Neglected Ticket').length;
+      const mismatchCount = deptFiltered.filter(a => a.type === 'Priority Mismatch').length;
+      const neglectedCount = deptFiltered.filter(a => a.type === 'Neglected Ticket').length;
 
-        const actAll = state.anomaly.filterType === 'All' ? 'border-color: var(--accent);' : '';
-        const actMis = state.anomaly.filterType === 'Priority Mismatch' ? 'border-color: var(--accent);' : '';
-        const actNeg = state.anomaly.filterType === 'Neglected Ticket' ? 'border-color: var(--accent);' : '';
+      const actAll = state.anomaly.filterType === 'All' ? 'border-color: var(--accent);' : '';
+      const actMis = state.anomaly.filterType === 'Priority Mismatch' ? 'border-color: var(--accent);' : '';
+      const actNeg = state.anomaly.filterType === 'Neglected Ticket' ? 'border-color: var(--accent);' : '';
 
-        document.getElementById('anomalyWidgetContainer').innerHTML = `
-          <div class="anomaly-card bg-green" style="grid-column: 1 / -1; align-items: center; text-align: center; cursor: pointer; ${actAll}" onclick="setAnomalyFilter('All')">
-              <h3>Active Anomalies</h3><p>${deptFiltered.length}</p>
-          </div>
-          <div class="anomaly-card bg-orange" style="cursor: pointer; ${actMis}" onclick="setAnomalyFilter('Priority Mismatch')">
-              <h3>Mismatches</h3><p>${mismatchCount}</p>
-          </div>
-          <div class="anomaly-card bg-red" style="cursor: pointer; ${actNeg}" onclick="setAnomalyFilter('Neglected Ticket')">
-              <h3>Neglected</h3><p>${neglectedCount}</p>
-          </div>
-        `;
+      document.getElementById('anomalyWidgetContainer').innerHTML = `
+        <div class="anomaly-card bg-green" style="grid-column: 1 / -1; align-items: center; text-align: center; cursor: pointer; ${actAll}" onclick="setAnomalyFilter('All')">
+            <h3>Active Anomalies</h3><p>${deptFiltered.length}</p>
+        </div>
+        <div class="anomaly-card bg-orange" style="cursor: pointer; ${actMis}" onclick="setAnomalyFilter('Priority Mismatch')">
+            <h3>Mismatches</h3><p>${mismatchCount}</p>
+        </div>
+        <div class="anomaly-card bg-red" style="cursor: pointer; ${actNeg}" onclick="setAnomalyFilter('Neglected Ticket')">
+            <h3>Neglected</h3><p>${neglectedCount}</p>
+        </div>
+      `;
 
-        state.anomaly.currentFiltered = deptFiltered.filter(a => {
-            if (state.anomaly.filterType === 'All') return true;
-            return a.type === state.anomaly.filterType;
-        });
+      state.anomaly.currentFiltered = deptFiltered.filter(a => {
+        if (state.anomaly.filterType === 'All') return true;
+        return a.type === state.anomaly.filterType;
+      });
 
-        renderAnomalyTable();
+      renderAnomalyTable();
     }
 
     function clearAnomalyFilters() {
-        document.querySelectorAll('#anomalyDeptDropdown input').forEach(c=>c.checked=false);
-        state.anomaly.filterType = 'All';
-        applyAnomalyFilters();
+      document.querySelectorAll('#anomalyDeptDropdown input').forEach(c=>c.checked=false);
+      state.anomaly.filterType = 'All';
+      applyAnomalyFilters();
     }
 
     function renderAnomalyTable() {
@@ -1587,50 +1572,50 @@
       tbody.innerHTML = '';
 
       if(state.anomaly.currentFiltered.length === 0) { 
-          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 60px; color: #34C759; font-weight: 600;">✅ System healthy. No anomalies match filter.</td></tr>`; 
-          return; 
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 60px; color: #34C759; font-weight: 600;">✅ System healthy. No anomalies match filter.</td></tr>`; 
+        return; 
       }
       
       state.anomaly.currentFiltered.forEach((a, i) => {
-          const t = a.ticket;
-          let flagClass = a.level === 'critical' ? 'flag-critical' : (a.level === 'high' ? 'flag-high' : 'flag-warning');
-          let icon = a.level === 'critical' ? '🚩' : (a.level === 'high' ? '⏫' : '⚠️');
-          
-          let actionLink = t.id !== 'N/A' 
-              ? `<a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">[ VIEW IN ZOHO ]</a>`
-              : `<span style="color:var(--text-muted)">[ SYSTEM ALERT ]</span>`;
-          
-          const tr = document.createElement('tr');
-          tr.className='animate-in'; tr.style.animationDelay=`${0.05*i}s`;
-          tr.innerHTML = `
-              <td><strong>${t.ticketNumber !== '-' ? '#'+t.ticketNumber : '-'}</strong></td>
-              <td><strong>${t.subject}</strong></td>
-              <td>${a.type}</td>
-              <td style="color:var(--text-muted); font-size:0.85rem;">${a.reason}</td>
-              <td><span class="flag-badge ${flagClass}">${icon} ${a.level.toUpperCase()}</span></td>
-              <td>${actionLink}</td>
-          `;
-          tbody.appendChild(tr);
+        const t = a.ticket;
+        let flagClass = a.level === 'critical' ? 'flag-critical' : (a.level === 'high' ? 'flag-high' : 'flag-warning');
+        let icon = a.level === 'critical' ? '🚩' : (a.level === 'high' ? '⏫' : '⚠️');
+        
+        let actionLink = t.id !== 'N/A' 
+          ? `<a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">[ VIEW IN ZOHO ]</a>`
+          : `<span style="color:var(--text-muted)">[ SYSTEM ALERT ]</span>`;
+        
+        const tr = document.createElement('tr');
+        tr.className='animate-in'; tr.style.animationDelay=`${0.05*i}s`;
+        tr.innerHTML = `
+          <td><strong>${t.ticketNumber !== '-' ? '#'+t.ticketNumber : '-'}</strong></td>
+          <td><strong>${t.subject}</strong></td>
+          <td>${a.type}</td>
+          <td style="color:var(--text-muted); font-size:0.85rem;">${a.reason}</td>
+          <td><span class="flag-badge ${flagClass}">${icon} ${a.level.toUpperCase()}</span></td>
+          <td>${actionLink}</td>
+        `;
+        tbody.appendChild(tr);
       });
     }
 
     function exportAnomalyToCSV() {
-        if(state.anomaly.currentFiltered.length === 0) { alert("No data to export."); return; }
-        
-        let csv = "\uFEFFTicket #,Subject,Detected Anomaly,Detected Reason,Flag Level\n";
-        state.anomaly.currentFiltered.forEach(a => {
-            const tNum = a.ticket.ticketNumber || '-';
-            const subj = `"${(a.ticket.subject || '').replace(/"/g,'""')}"`;
-            const type = `"${a.type}"`;
-            const reason = `"${a.reason}"`;
-            const level = a.level.toUpperCase();
-            csv += `${tNum},${subj},${type},${reason},${level}\n`;
-        });
-        
-        const b = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const u = URL.createObjectURL(b);
-        const l = document.createElement("a"); l.href = u; l.download = `Anomaly_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`;
-        document.body.appendChild(l); l.click(); document.body.removeChild(l); URL.revokeObjectURL(u);
+      if(state.anomaly.currentFiltered.length === 0) { alert("No data to export."); return; }
+      
+      let csv = "\uFEFFTicket #,Subject,Detected Anomaly,Detected Reason,Flag Level\n";
+      state.anomaly.currentFiltered.forEach(a => {
+        const tNum = a.ticket.ticketNumber || '-';
+        const subj = `"${(a.ticket.subject || '').replace(/"/g,'""')}"`;
+        const type = `"${a.type}"`;
+        const reason = `"${a.reason}"`;
+        const level = a.level.toUpperCase();
+        csv += `${tNum},${subj},${type},${reason},${level}\n`;
+      });
+      
+      const b = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const u = URL.createObjectURL(b);
+      const l = document.createElement("a"); l.href = u; l.download = `Anomaly_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`;
+      document.body.appendChild(l); l.click(); document.body.removeChild(l); URL.revokeObjectURL(u);
     }
 
 
@@ -1697,7 +1682,6 @@
     }
 
     function initSlaView() {
-      // Base: All open/non-closed Support tickets (includes Open, In Progress, Pending, Review, On Hold, Awaiting Response, etc.)
       const supportOpen = (window.allGlobalTickets || []).filter(t => {
         const deptName = t.department ? (t.department.name || '') : '';
         const stat = (t.status || '').toLowerCase();
@@ -1737,14 +1721,13 @@
       const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
       const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
 
-      // Detect whether backend cache has populated agentRespondedTime / thread metadata yet
       const anyAgentTimePresent = state.sla.baseSupport.some(t => Boolean(t.agentRespondedTime) || t.threadCount !== null);
       const warnEl = document.getElementById('slaSyncWarning');
       if (warnEl) warnEl.style.display = (state.sla.baseSupport.length > 0 && !anyAgentTimePresent) ? 'block' : 'none';
 
-      const sec1 = []; // Section 1: Truly NEW tickets where Agent has NEVER responded (> 2h)
-      const sec2 = []; // Section 2: Ongoing conversation where Customer replied last and Agent hasn't replied (> 2h)
-      const sec3 = []; // Section 3: Agent has responded, and even if Agent replied last, > 14 days since last Agent response
+      const sec1 = [];
+      const sec2 = [];
+      const sec3 = [];
 
       filteredSupport.forEach(t => {
         const createdMs = t.createdTime ? new Date(t.createdTime).getTime() : null;
@@ -1770,13 +1753,11 @@
 
         const effectiveAgentMs = agentMs || (!anyAgentTimePresent && t.modifiedTime ? new Date(t.modifiedTime).getTime() : null);
 
-        // Section 2: Ongoing communication between Customer and Agent where Customer responded AFTER last Agent response, and > 2h have passed
         const customerRepliedLast = (t.lastThreadDirection === 'in') || (custMs && effectiveAgentMs && custMs > effectiveAgentMs);
         if (effectiveAgentMs && custMs && customerRepliedLast && custMs > effectiveAgentMs && (now - custMs > TWO_HOURS_MS)) {
           sec2.push({ ticket: t, delayMs: now - custMs, displayAgentTime: t.agentRespondedTime || (!anyAgentTimePresent ? t.modifiedTime : null) });
         }
 
-        // Section 3: Even when last response was sent by Agent (includes On Hold & Awaiting Response), > 14 days since Agent sent any response
         if (effectiveAgentMs && (now - effectiveAgentMs > TWO_WEEKS_MS)) {
           sec3.push({ ticket: t, delayMs: now - effectiveAgentMs, displayAgentTime: t.agentRespondedTime || (!anyAgentTimePresent ? t.modifiedTime : null) });
         }
@@ -1790,7 +1771,6 @@
       state.sla.sec2 = sec2;
       state.sla.sec3 = sec3;
 
-      // Populate per-section Assignee & Priority dropdowns from each section's items
       populateSlaDropdownPair('slaAssigneeDropdown_sec1', 'slaPriorityDropdown_sec1', sec1, "applySlaSectionFilters('sec1')");
       populateSlaDropdownPair('slaAssigneeDropdown_sec2', 'slaPriorityDropdown_sec2', sec2, "applySlaSectionFilters('sec2')");
       populateSlaDropdownPair('slaAssigneeDropdown_sec3', 'slaPriorityDropdown_sec3', sec3, "applySlaSectionFilters('sec3')");
@@ -1891,7 +1871,6 @@
     function renderSlaSection(secKey, items, accentHex) {
       document.getElementById(`slaBadge_${secKey}`).innerText = `${items.length} ${items.length === 1 ? 'Ticket' : 'Tickets'}`;
 
-      // Priority breakdown pills visible even when section is minimized!
       const pCounts = { Critical: 0, Urgent: 0, High: 0, Medium: 0, Low: 0 };
       items.forEach(({ ticket }) => {
         const pl = (ticket.priority || '').toLowerCase();
@@ -2143,8 +2122,6 @@
         btn.disabled = false;
       }
     }
-
-
   </script>
 </body>
 </html>
