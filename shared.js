@@ -12,19 +12,12 @@ document.addEventListener('keydown', function(e) {
 
 const PROXY_URL = 'https://script.google.com/macros/s/AKfycbxQM4srD1CF0Zj63_CTwBraMp31MyWC1j9RRHoIe9d_RiVmROrYwI-9dO7NNgfa1fe5/exec';
 const SHEET_ID = '1deeBJssfGAT46PbP7HQTe3wQefj-roBfPboOEATy1Kk';
-const CACHE_VER = '_v12';
+const CACHE_VER = '_v13';
 const REPO_BASE = '/zoho-desk-reports';
-
-const ALLOWED_EMAILS = [
-  'yugesh.kurakula@mindmatrix.net',
-  'hariharan.iyer@mindmatrix.net',
-  'vedonia.ingram@mindmatrix.net',
-  'sageer.shaikh@mindmatrix.net',
-  'admin@mindmatrix.net'
-];
 
 window.allGlobalTickets = [];
 window.exactStatsData = null;
+window.sharedAdminConfig = { devRoles: { dev: [], qa: [] }, customResolvedTimes: {} };
 let pendingAction = null;
 
 const state = {
@@ -88,10 +81,66 @@ function goToSubViewOnPortal(subView) {
 }
 
 function openExecutivePage() {
-  if (sessionStorage.getItem('desk_exec_unlocked') === 'true') {
+  if (sessionStorage.getItem('desk_exec_token')) {
     window.location.href = getRouteUrl('executive');
   } else {
     showPinModal('executive');
+  }
+}
+
+// ==========================================
+// SHARED ADMIN CONFIG HELPERS (Drive-Synced)
+// ==========================================
+function getSharedDevRoles() {
+  if (window.sharedAdminConfig && window.sharedAdminConfig.devRoles) {
+    return window.sharedAdminConfig.devRoles;
+  }
+  return JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+}
+
+function getSharedResolvedTimes() {
+  if (window.sharedAdminConfig && window.sharedAdminConfig.customResolvedTimes) {
+    return window.sharedAdminConfig.customResolvedTimes;
+  }
+  return JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
+}
+
+async function persistSharedAdminConfig(updatedConfig, statusBadgeId = null) {
+  window.sharedAdminConfig = updatedConfig;
+  localStorage.setItem('sandbox_dev_roles', JSON.stringify(updatedConfig.devRoles || { dev: [], qa: [] }));
+  localStorage.setItem('sandbox_custom_resolved_times', JSON.stringify(updatedConfig.customResolvedTimes || {}));
+  localStorage.setItem('sandbox_admin_config_cache' + CACHE_VER, JSON.stringify(updatedConfig));
+
+  const statusEl = statusBadgeId ? document.getElementById(statusBadgeId) : document.getElementById('roleSaveStatus');
+  if (statusEl) {
+    statusEl.innerText = 'Saving to Drive...';
+    statusEl.style.color = 'var(--accent)';
+    statusEl.style.display = 'inline';
+  }
+
+  const adminPin = sessionStorage.getItem('desk_admin_pin') || '';
+  try {
+    const res = await fetch(PROXY_URL, {
+      method: 'POST',
+      credentials: 'omit',
+      body: JSON.stringify({ action: 'saveAdminConfig', pin: adminPin, config: updatedConfig })
+    });
+    const result = await res.json();
+    if (result.error) throw new Error(result.error);
+    if (result.config) {
+      window.sharedAdminConfig = result.config;
+      localStorage.setItem('sandbox_admin_config_cache' + CACHE_VER, JSON.stringify(result.config));
+    }
+    if (statusEl) {
+      statusEl.innerText = 'Synced to Drive!';
+      statusEl.style.color = '#34C759';
+      setTimeout(() => { statusEl.style.display = 'none'; }, 2200);
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.innerText = 'Save failed: ' + err.message;
+      statusEl.style.color = '#FF3B30';
+    }
   }
 }
 
@@ -117,7 +166,7 @@ function injectUniversalShell() {
       </div>
       <h3 id="pinModalTitle">Admin Access</h3>
       <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 25px;" id="pinModalDesc">Enter security PIN</p>
-      <input type="password" id="pinInput" class="pin-input" placeholder="•••••" maxlength="5" autocomplete="off">
+      <input type="password" id="pinInput" class="pin-input" placeholder="•••••" maxlength="8" autocomplete="off">
       <div style="display: flex; gap: 15px; justify-content: center;">
         <button class="btn-action btn-clear" id="cancelPinBtn" onclick="closePinModal()">Cancel</button>
         <button class="btn-action btn-export" id="submitPinBtn" style="background-color: var(--accent);">Authenticate</button>
@@ -193,37 +242,36 @@ function injectUniversalShell() {
   if (headerMount) {
     const portalHomeUrl = getRouteUrl('portal');
     const analyticsUrl = getRouteUrl('analytics');
-    const criticalUrl = getRouteUrl('critical');
 
+    // Only show contextual drill-down back buttons inside the main portal sub-views (no redundant back button on sub-pages)
     const backButtonsHtml = page === 'portal'
       ? `
         <button class="btn-back" id="globalBackBtn" style="display:none;" onclick="navigateTo('dashboard')">← Dashboard</button>
         <button class="btn-back" id="backToAgentsBtn" style="display:none;" onclick="showAgentsList()">← All Agents</button>
         <button class="btn-back" id="backToSupportBtn" style="display:none;" onclick="navigateTo('tickets', 'department', 'Support')">← Support Tickets</button>
       `
-      : `
-        <a class="btn-back" href="${portalHomeUrl}">← Support Portal</a>
-      `;
+      : ``;
 
     const anomalyBtn = page === 'portal'
       ? `<button class="icon-btn nav-link" onclick="navigateTo('anomaly')" data-tooltip="Anomaly Engine">`
       : `<button class="icon-btn nav-link" onclick="goToSubViewOnPortal('anomaly')" data-tooltip="Anomaly Engine">`;
 
     const reportsBtn = page === 'portal'
-      ? `<button class="icon-btn nav-link" onclick="navigateTo('reports')" data-tooltip="View Reports">`
-      : `<button class="icon-btn nav-link" onclick="goToSubViewOnPortal('reports')" data-tooltip="View Reports">`;
+      ? `<button class="icon-btn nav-link" onclick="navigateTo('reports')" data-tooltip="Reports & Critical">`
+      : `<button class="icon-btn nav-link" onclick="goToSubViewOnPortal('reports')" data-tooltip="Reports & Critical">`;
 
     const agentsBtn = page === 'portal'
-      ? `<button class="icon-btn nav-link" onclick="navigateTo('agents')" data-tooltip="View Agents">`
-      : `<button class="icon-btn nav-link" onclick="goToSubViewOnPortal('agents')" data-tooltip="View Agents">`;
+      ? `<button class="icon-btn nav-link" onclick="navigateTo('agents')" data-tooltip="Support Agents">`
+      : `<button class="icon-btn nav-link" onclick="goToSubViewOnPortal('agents')" data-tooltip="Support Agents">`;
 
+    // Decluttered 8-icon navigation bar (Critical Reports is accessible directly inside Reports & via /critical)
     headerMount.outerHTML = `
     <div class="header-container animate-in">
       <div class="title-group">
         ${backButtonsHtml}
         <div style="display: flex; flex-direction: column; justify-content: center;">
           <h1 id="globalPageTitle" style="display: flex; align-items: center; gap: 10px; margin: 0;">
-            <a href="${portalHomeUrl}" style="display:inline-flex; align-items:center;"><img src="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" alt="Mindmatrix" class="brand-logo"></a>
+            <a href="${portalHomeUrl}" style="display:inline-flex; align-items:center;" title="Go to Support Portal"><img src="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" alt="Mindmatrix" class="brand-logo"></a>
             <span id="headerTitleText">${initialTitle}</span>
           </h1>
           <div id="lastUpdatedText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; font-weight: 500;"></div>
@@ -237,9 +285,6 @@ function injectUniversalShell() {
         </a>
         <a class="icon-btn nav-link ${page === 'analytics' ? 'active-nav' : ''}" href="${analyticsUrl}" data-tooltip="Analytics & Trends">
           <svg fill="none" stroke="#38bdf8" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
-        </a>
-        <a class="icon-btn nav-link ${page === 'critical' ? 'active-nav' : ''}" href="${criticalUrl}" data-tooltip="Critical Reports">
-          <svg fill="none" stroke="#FF9500" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
         </a>
         <button class="icon-btn nav-link ${page === 'executive' ? 'active-nav' : ''}" onclick="openExecutivePage()" data-tooltip="Executive Reports">
           <svg fill="none" stroke="#34C759" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
@@ -265,7 +310,7 @@ function injectUniversalShell() {
 
   const footerMount = document.getElementById('appFooter');
   if (footerMount) {
-    footerMount.outerHTML = `<footer>Powered by Lumera AI | &copy; 2026 Mindmatrix | v2.3.0</footer>`;
+    footerMount.outerHTML = `<footer>Powered by Lumera AI | &copy; 2026 Mindmatrix | v2.4.0</footer>`;
   }
 }
 
@@ -298,12 +343,12 @@ function getBusinessDaysSince(dateStamp) {
 }
 
 function getRoleForAssignee(assigneeName) {
-  const roles = JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}');
+  const roles = getSharedDevRoles();
   if (!assigneeName || assigneeName === 'Unassigned') return 'Other';
   const name = assigneeName.toLowerCase().trim();
-  const isDev = roles.dev.some(n => name.includes(n.toLowerCase().trim()));
+  const isDev = (roles.dev || []).some(n => name.includes(n.toLowerCase().trim()));
   if (isDev) return 'Dev';
-  const isQa = roles.qa.some(n => name.includes(n.toLowerCase().trim()));
+  const isQa = (roles.qa || []).some(n => name.includes(n.toLowerCase().trim()));
   if (isQa) return 'QA';
   return 'Other';
 }
@@ -378,7 +423,7 @@ function renderColData(c, t) {
     case 'col_resolution': val = `<strong>${t.resolutionTime || '-'}</strong>`; break;
     case 'col_classification': val = t.classification || '-'; break;
     case 'col_resolved': {
-      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
+      let customResolvedTimes = getSharedResolvedTimes();
       val = customResolvedTimes[t.id] || '-';
       break;
     }
@@ -406,7 +451,7 @@ function getCsvVal(c, t) {
     case 'col_resolution': return t.resolutionTime || '-';
     case 'col_classification': return `"${(t.classification || "").replace(/"/g, '""')}"`;
     case 'col_resolved': {
-      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
+      let customResolvedTimes = getSharedResolvedTimes();
       return `"${(customResolvedTimes[t.id] || '-').replace(/"/g, '""')}"`;
     }
     case 'col_module': {
@@ -431,7 +476,7 @@ function unifiedExportCSV(filename, data, cols) {
 }
 
 // ==========================================
-// THEME & AUTHENTICATION
+// THEME & SERVER-VALIDATED AUTHENTICATION
 // ==========================================
 function initTheme() {
   if (localStorage.getItem('theme') === 'light') {
@@ -470,8 +515,10 @@ function logout() {
   localStorage.removeItem('sandbox_zoho_tickets_cache' + CACHE_VER);
   localStorage.removeItem('sandbox_zoho_data_timestamp' + CACHE_VER);
   localStorage.removeItem('sandbox_zoho_exact_stats' + CACHE_VER);
+  localStorage.removeItem('sandbox_admin_config_cache' + CACHE_VER);
   sessionStorage.removeItem('sandbox_current_view');
-  sessionStorage.removeItem('desk_exec_unlocked');
+  sessionStorage.removeItem('desk_exec_token');
+  sessionStorage.removeItem('desk_admin_pin');
   window.location.href = getRouteUrl('portal');
 }
 
@@ -486,21 +533,30 @@ function renderGoogleButton() {
   }
 }
 
-function handleGoogleLogin(response) {
+async function handleGoogleLogin(response) {
+  const errEl = document.getElementById('loginError');
   try {
     let base64Url = response.credential.split('.')[1];
     let base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
     let jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
     const payload = JSON.parse(jsonPayload);
-    if (ALLOWED_EMAILS.includes(payload.email.toLowerCase())) {
+
+    // Server-side allowlist check via Apps Script (no hardcoded email list exposed in frontend)
+    const res = await fetch(PROXY_URL, {
+      method: 'POST',
+      credentials: 'omit',
+      body: JSON.stringify({ action: 'verifyGoogleEmail', email: payload.email })
+    });
+    const result = await res.json();
+    if (result.success) {
       loadSecureApp();
     } else {
-      document.getElementById('loginError').textContent = 'Access restricted. Email not on the approved list.';
-      document.getElementById('loginError').style.display = 'block';
+      errEl.textContent = result.error || 'Access restricted. Email not on the approved list.';
+      errEl.style.display = 'block';
     }
   } catch (err) {
-    document.getElementById('loginError').textContent = 'SSO Error: Could not securely verify your account.';
-    document.getElementById('loginError').style.display = 'block';
+    errEl.textContent = 'SSO Error: Could not securely verify your account.';
+    errEl.style.display = 'block';
   }
 }
 
@@ -508,28 +564,55 @@ let pendingEmail = "";
 async function requestOTP() {
   const email = document.getElementById('emailInput').value.trim().toLowerCase();
   const btn = document.querySelector('button[onclick="requestOTP()"]');
-  if (!ALLOWED_EMAILS.includes(email)) {
-    document.getElementById('loginError').textContent = 'Access temporarily restricted to specific users.';
-    document.getElementById('loginError').style.display = 'block';
+  const errEl = document.getElementById('loginError');
+  errEl.style.display = 'none';
+  if (!email || !email.includes('@')) {
+    errEl.textContent = 'Please enter a valid work email address.';
+    errEl.style.display = 'block';
     return;
   }
   btn.textContent = "Sending..."; btn.disabled = true;
   try {
     const res = await fetch(PROXY_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ action: 'sendOtp', email: email }) });
-    const result = await res.json(); if (result.error) throw new Error();
-    pendingEmail = email; document.getElementById('otpStep2').style.display = 'block'; btn.textContent = "OTP Sent!";
-  } catch (err) { btn.textContent = "Send OTP"; btn.disabled = false; }
+    const result = await res.json();
+    if (result.error) {
+      errEl.textContent = result.error;
+      errEl.style.display = 'block';
+      btn.textContent = "Send OTP";
+      btn.disabled = false;
+      return;
+    }
+    pendingEmail = email;
+    document.getElementById('otpStep2').style.display = 'block';
+    btn.textContent = "OTP Sent!";
+  } catch (err) {
+    errEl.textContent = 'Failed to request OTP.';
+    errEl.style.display = 'block';
+    btn.textContent = "Send OTP";
+    btn.disabled = false;
+  }
 }
 
 async function verifyOTP() {
   const otp = document.getElementById('otpInput').value.trim();
   const btn = document.querySelector('button[onclick="verifyOTP()"]');
+  const errEl = document.getElementById('loginError');
   if (!otp) return; btn.textContent = "Verifying..."; btn.disabled = true;
   try {
     const res = await fetch(PROXY_URL, { method: 'POST', credentials: 'omit', body: JSON.stringify({ action: 'verifyOtp', email: pendingEmail, otp: otp }) });
-    const result = await res.json(); if (result.error) throw new Error();
+    const result = await res.json();
+    if (result.error) {
+      errEl.textContent = result.error;
+      errEl.style.display = 'block';
+      btn.textContent = "Login securely";
+      btn.disabled = false;
+      return;
+    }
     loadSecureApp();
-  } catch (err) { btn.textContent = "Login securely"; btn.disabled = false; }
+  } catch (err) {
+    btn.textContent = "Login securely";
+    btn.disabled = false;
+  }
 }
 
 function loadSecureApp() {
@@ -558,12 +641,16 @@ async function fetchGlobalData(forceLive = false, pin = '') {
     const cacheTimestamp = localStorage.getItem('sandbox_zoho_data_timestamp' + CACHE_VER);
     const cachedTickets = localStorage.getItem('sandbox_zoho_tickets_cache' + CACHE_VER);
     const cachedStats = localStorage.getItem('sandbox_zoho_exact_stats' + CACHE_VER);
+    const cachedAdminCfg = localStorage.getItem('sandbox_admin_config_cache' + CACHE_VER);
 
     let lastUpdateMs = null;
 
     if (!forceLive && cacheTimestamp && cachedTickets && (now - parseInt(cacheTimestamp) < 15 * 60 * 1000)) {
       window.allGlobalTickets = JSON.parse(cachedTickets);
       window.exactStatsData = cachedStats ? JSON.parse(cachedStats) : null;
+      if (cachedAdminCfg) {
+        window.sharedAdminConfig = JSON.parse(cachedAdminCfg);
+      }
       lastUpdateMs = parseInt(cacheTimestamp);
     } else {
       const fetchUrl = forceLive ? `${PROXY_URL}?refresh=true&pin=${encodeURIComponent(pin)}` : PROXY_URL;
@@ -575,6 +662,13 @@ async function fetchGlobalData(forceLive = false, pin = '') {
       if (result.error) throw new Error(result.error);
 
       window.exactStatsData = result.exactStats;
+      if (result.adminConfig) {
+        window.sharedAdminConfig = result.adminConfig;
+        localStorage.setItem('sandbox_admin_config_cache' + CACHE_VER, JSON.stringify(result.adminConfig));
+        localStorage.setItem('sandbox_dev_roles', JSON.stringify(result.adminConfig.devRoles || { dev: [], qa: [] }));
+        localStorage.setItem('sandbox_custom_resolved_times', JSON.stringify(result.adminConfig.customResolvedTimes || {}));
+      }
+
       lastUpdateMs = result.lastUpdated || now;
       window.allGlobalTickets = (result.data || []).map(t => {
         var cf = t.customFields || t.cf || {};
@@ -636,7 +730,7 @@ async function fetchGlobalData(forceLive = false, pin = '') {
 }
 
 // ==========================================
-// PIN MODAL, STATS HISTORY & KEYBOARD SHORTCUTS
+// SERVER-SIDE PIN VERIFICATION (Zero PIN in Frontend)
 // ==========================================
 function showPinModal(action) {
   pendingAction = action;
@@ -658,47 +752,67 @@ function closePinModal() {
   const wasExecPageGate = pendingAction === 'executive-page';
   document.getElementById('pinModal').style.display = 'none';
   pendingAction = null;
-  if (wasExecPageGate && sessionStorage.getItem('desk_exec_unlocked') !== 'true') {
+  if (wasExecPageGate && !sessionStorage.getItem('desk_exec_token')) {
     window.location.href = getRouteUrl('portal');
   }
+}
+
+async function verifyPinWithServer(pinValue) {
+  const res = await fetch(PROXY_URL, {
+    method: 'POST',
+    credentials: 'omit',
+    body: JSON.stringify({ action: 'verifyPin', pin: pinValue })
+  });
+  return await res.json();
 }
 
 function bindSharedListeners() {
   const submitBtn = document.getElementById('submitPinBtn');
   if (submitBtn) {
-    submitBtn.addEventListener('click', () => {
-      const p = document.getElementById('pinInput').value;
+    submitBtn.addEventListener('click', async () => {
+      const p = document.getElementById('pinInput').value.trim();
       const currentAction = pendingAction;
-      document.getElementById('pinModal').style.display = 'none';
-      pendingAction = null;
+      if (!p) return;
 
-      if (currentAction === 'ai-search') {
-        if (p === '48268') {
-          if (typeof navigateTo === 'function') navigateTo('ai-search');
-          else goToSubViewOnPortal('ai-search');
-        } else { alert("Incorrect Password."); }
-      } else if (currentAction === 'admin') {
-        if (p === '48268') {
-          if (typeof navigateTo === 'function') navigateTo('admin');
-          else goToSubViewOnPortal('admin');
-        } else { alert("Incorrect Password."); }
-      } else if (currentAction === 'executive') {
-        if (p === '48268') {
-          sessionStorage.setItem('desk_exec_unlocked', 'true');
-          window.location.href = getRouteUrl('executive');
-        } else { alert("Incorrect Password."); }
-      } else if (currentAction === 'executive-page') {
-        if (p === '48268') {
-          sessionStorage.setItem('desk_exec_unlocked', 'true');
-          const content = document.getElementById('execProtectedContent');
-          if (content) content.style.display = 'block';
-          if (typeof initExecutiveView === 'function') initExecutiveView();
+      submitBtn.innerText = 'Verifying...';
+      submitBtn.disabled = true;
+
+      try {
+        if (currentAction === 'refresh') {
+          document.getElementById('pinModal').style.display = 'none';
+          pendingAction = null;
+          await fetchGlobalData(true, p);
         } else {
-          alert("Incorrect Password.");
-          window.location.href = getRouteUrl('portal');
+          const check = await verifyPinWithServer(p);
+          if (!check.success) {
+            alert(check.error || 'Incorrect PIN.');
+            return;
+          }
+          document.getElementById('pinModal').style.display = 'none';
+          pendingAction = null;
+          sessionStorage.setItem('desk_admin_pin', p);
+
+          if (currentAction === 'ai-search') {
+            if (typeof navigateTo === 'function') navigateTo('ai-search');
+            else goToSubViewOnPortal('ai-search');
+          } else if (currentAction === 'admin') {
+            if (typeof navigateTo === 'function') navigateTo('admin');
+            else goToSubViewOnPortal('admin');
+          } else if (currentAction === 'executive') {
+            sessionStorage.setItem('desk_exec_token', 'verified_' + Date.now());
+            window.location.href = getRouteUrl('executive');
+          } else if (currentAction === 'executive-page') {
+            sessionStorage.setItem('desk_exec_token', 'verified_' + Date.now());
+            const content = document.getElementById('execProtectedContent');
+            if (content) content.style.display = 'block';
+            if (typeof initExecutiveView === 'function') initExecutiveView();
+          }
         }
-      } else {
-        fetchGlobalData(true, p);
+      } catch (err) {
+        alert('Authentication error: ' + err.message);
+      } finally {
+        submitBtn.innerText = 'Authenticate';
+        submitBtn.disabled = false;
       }
     });
   }
