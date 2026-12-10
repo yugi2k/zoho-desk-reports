@@ -30,12 +30,13 @@
     </div>
   </div>
 
+
   <!-- SECURE APP WRAPPER -->
   <div id="view-secure-app" class="page-view">
     <div id="appHeader"></div>
 
     <div id="execProtectedContent" style="display:none;">
-    <!-- EXECUTIVE REPORTS VIEW -->
+    <!-- 9. EXECUTIVE REPORTS VIEW -->
     <div id="view-executive" class="app-subview">
        <div class="controls-panel glass-panel animate-in delay-1" style="display: flex; justify-content: space-between; align-items: flex-end;">
           <div style="display: flex; gap: 20px; align-items: flex-end;">
@@ -45,6 +46,7 @@
                 <div class="select-btn filter-input" onclick="toggleDropdown('execDeptDropdown')"><span id="execDeptLabel">All Departments</span> ▼</div>
                 <div class="select-dropdown" id="execDeptDropdown">
                    <label><input type="radio" name="execDept" value="All" onchange="applyExecFilters()" checked> All Departments</label>
+                   <!-- Injected via JS -->
                 </div>
               </div>
             </div>
@@ -53,6 +55,7 @@
               Total Active: <span id="execTotalCount" style="margin-left: 8px; font-size: 1.2rem; font-weight: 700;">0</span>
             </div>
 
+            <!-- Dev Role Toggle on Exec View -->
             <div class="filter-group" id="execRoleToggleGroup" style="display: none;">
                <label>Filter By Role</label>
                <div class="role-toggle-group">
@@ -70,6 +73,7 @@
                 <div class="select-dropdown" id="execAgentDropdown"></div>
               </div>
             </div>
+
           </div>
 
           <div class="btn-group">
@@ -78,6 +82,7 @@
           </div>
        </div>
 
+       <!-- Container for all Executive widgets -->
        <div id="execWidgetsContainer" class="animate-in delay-2"></div>
     </div>
     </div>
@@ -89,7 +94,7 @@
   <script src="../shared.js"></script>
   <script>
     window.onPageBoot = function() {
-      if (sessionStorage.getItem('desk_exec_unlocked') === 'true') {
+      if (sessionStorage.getItem('desk_exec_token')) {
         document.getElementById('execProtectedContent').style.display = 'block';
       } else {
         showPinModal('executive-page');
@@ -97,7 +102,7 @@
     };
 
     window.onGlobalDataReady = function() {
-      if (sessionStorage.getItem('desk_exec_unlocked') === 'true') {
+      if (sessionStorage.getItem('desk_exec_token')) {
         document.getElementById('execProtectedContent').style.display = 'block';
         initExecutiveView();
       }
@@ -119,6 +124,7 @@
         dropEl.innerHTML += `<label><input type="radio" name="execDept" value="${v}" onchange="applyExecFilters(false)" ${state.executive.currentDept === v ? 'checked' : ''}> ${v}</label>`;
       });
       document.getElementById('execDeptLabel').innerText = state.executive.currentDept === 'All' ? 'All Departments' : state.executive.currentDept;
+
       applyExecFilters(true);
     }
 
@@ -127,7 +133,7 @@
       const prevDept = state.executive.currentDept;
       state.executive.currentDept = selected;
       document.getElementById('execDeptLabel').innerText = selected === 'All' ? 'All Departments' : selected;
-
+      
       if (isInit || prevDept !== selected) {
         let deptData = window.allGlobalTickets;
         if (selected !== 'All') {
@@ -137,6 +143,7 @@
         deptData.forEach(t => {
           ag.add(t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned');
         });
+        
         const el = document.getElementById('execAgentDropdown');
         if (el) {
           el.innerHTML = '';
@@ -148,6 +155,7 @@
 
       const agentFilterGrp = document.getElementById('execAgentFilterGroup');
       const roleFilterGrp = document.getElementById('execRoleToggleGroup');
+      
       if (agentFilterGrp && roleFilterGrp) {
         if (selected === 'Development') {
           agentFilterGrp.style.display = 'flex';
@@ -157,12 +165,14 @@
           roleFilterGrp.style.display = 'none';
         }
       }
+
       renderExecutiveView();
     }
 
     function renderExecutiveView() {
       const deptFilter = state.executive.currentDept;
       let baseData = window.allGlobalTickets;
+      
       if (deptFilter !== 'All') {
         baseData = baseData.filter(t => (t.department ? t.department.name : 'General') === deptFilter);
       }
@@ -170,9 +180,10 @@
       if (deptFilter === 'Development') {
         const agentInputs = document.querySelectorAll('#execAgentDropdown input:checked');
         if (agentInputs && agentInputs.length > 0) {
-          const sA = Array.from(agentInputs).map(c => c.value);
+          const sA = Array.from(agentInputs).map(c=>c.value);
           const labelEl = document.getElementById('execAgentLabel');
           if (labelEl) labelEl.innerText = `${sA.length} Selected`;
+          
           baseData = baseData.filter(t => {
             const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
             return sA.includes(asn);
@@ -198,7 +209,11 @@
       if (deptFilter === 'Services') {
         const now = new Date();
         const oneWeekAgo = new Date(now.getTime() - (7 * 24 * 60 * 60 * 1000));
-        let totalListed = 0, priorTotalListed = 0, currActive = 0, priorActive = 0, currRelevant = 0, priorRelevant = 0, currNoResp = 0, priorNoResp = 0;
+        
+        let totalListed = 0, priorTotalListed = 0;
+        let currActive = 0, priorActive = 0; 
+        let currRelevant = 0, priorRelevant = 0; 
+        let currNoResp = 0, priorNoResp = 0;
         let sC = { 'Awaiting Response': 0, 'Pending': 0, 'Open': 0, 'In Progress': 0, 'Review': 0, 'On Hold': 0, 'Recurrence': 0 };
         let unrespList = [];
 
@@ -212,29 +227,34 @@
           const isOpPr = stat.toLowerCase().includes('open') || stat.toLowerCase().includes('progress');
           const isOp = stat.toLowerCase().includes('open');
 
-          if (!isClosed) {
+          if (!isClosed) { 
             totalListed++;
-            let mS = Object.keys(sC).find(k => stat.toLowerCase().includes(k.toLowerCase()));
+            let mS = Object.keys(sC).find(k => stat.toLowerCase().includes(k.toLowerCase())); 
             if (mS) sC[mS]++; else sC[stat] = (sC[stat] || 0) + 1;
+            
             if (isOpPr) currActive++;
             if (isOp) currRelevant++;
-            if (noResp) { currNoResp++; unrespList.push({ id: t.ticketNumber || t.id, mod: modified, ms: msSinceUpdate }); }
+            if (noResp) {
+              currNoResp++;
+              unrespList.push({ id: t.ticketNumber || t.id, mod: modified, ms: msSinceUpdate });
+            }
           }
+          
           if (cDate < oneWeekAgo) {
             const wasClosed = isClosed && new Date(t.closedTime) < oneWeekAgo;
             if (!wasClosed) {
               priorTotalListed++;
               if (isOpPr) priorActive++;
               if (isOp) priorRelevant++;
-              if (oneWeekAgo.getTime() - modified.getTime() > 86400000) priorNoResp++;
+              if (oneWeekAgo.getTime() - modified.getTime() > 86400000) priorNoResp++; 
             }
           }
         });
 
-        const dfTot = totalListed - priorTotalListed; const dTs = dfTot > 0 ? "+" + dfTot : dfTot;
-        const dfAct = currActive - priorActive; const dAs = dfAct > 0 ? "+" + dfAct : dfAct;
-        const dfRel = currRelevant - priorRelevant; const dRs = dfRel > 0 ? "+" + dfRel : dfRel;
-        const dfNR = currNoResp - priorNoResp; const dNRs = dfNR > 0 ? "+" + dfNR : dfNR;
+        const dfTot = totalListed - priorTotalListed; const dTs = dfTot > 0 ? "+"+dfTot : dfTot;
+        const dfAct = currActive - priorActive; const dAs = dfAct > 0 ? "+"+dfAct : dfAct;
+        const dfRel = currRelevant - priorRelevant; const dRs = dfRel > 0 ? "+"+dfRel : dfRel;
+        const dfNR = currNoResp - priorNoResp; const dNRs = dfNR > 0 ? "+"+dfNR : dfNR;
 
         let payload = [];
         payload.push(["SERVICES DESK REPORT", new Date().toLocaleDateString(), "", ""]);
@@ -250,10 +270,10 @@
         payload.push(["Awaiting response >24h", priorNoResp, currNoResp, dNRs]);
         payload.push(["", "", "", ""]);
         payload.push(["STATUS BREAKDOWN", "Tickets", "Share", ""]);
-
+        
         let statHtml = "";
-        Object.entries(sC).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
-          if (v > 0) {
+        Object.entries(sC).sort((a,b)=>b[1]-a[1]).forEach(([k,v]) => {
+          if(v > 0) {
             let pct = totalListed > 0 ? ((v / totalListed) * 100).toFixed(1) + "%" : "0%";
             payload.push([k, v, pct, ""]);
             statHtml += `<tr><td>${k}</td><td><strong>${v}</strong></td><td><span style="color:var(--text-muted);">${pct}</span></td></tr>`;
@@ -268,50 +288,54 @@
         payload.push(["", "", "", ""]);
         payload.push(["RESPONSES BEYOND 24 HOURS", "", "", ""]);
         payload.push(["Ticket ID", "Last modified", "Hours reported", ""]);
-
-        unrespList.sort((a, b) => b.ms - a.ms);
-        const dtFmt = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+        
+        unrespList.sort((a,b) => b.ms - a.ms);
+        const dtFmt = new Intl.DateTimeFormat('en-US', { day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit', hour12:true });
         let unrespHtml = "";
         unrespList.slice(0, 3).forEach(u => {
           let hrs = Math.floor(u.ms / 3600000);
           let mins = Math.floor((u.ms % 3600000) / 60000);
           let timeStr = `${hrs}h ${mins.toString().padStart(2, '0')}m`;
           let dtStr = dtFmt.format(u.mod);
-          payload.push(["#" + u.id, dtStr, timeStr, ""]);
+          payload.push(["#"+u.id, dtStr, timeStr, ""]);
           unrespHtml += `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${u.id}" target="_blank" class="ticket-link">#${u.id}</a></td><td>${dtStr}</td><td><strong>${timeStr}</strong></td></tr>`;
         });
-        if (unrespHtml === "") unrespHtml = `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No tickets neglected over 24 hours.</td></tr>`;
+        if(unrespHtml === "") unrespHtml = `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No tickets neglected over 24 hours.</td></tr>`;
 
         state.executive.payloadArray = payload;
         document.getElementById('execTotalCount').innerText = totalListed;
 
         document.getElementById('execWidgetsContainer').innerHTML = `
-          <div class="exec-grid-container">
-            <div class="glass-panel exec-table-panel">
-              <table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="font-size: 1rem; color: var(--accent);">Current service workload</th></tr></thead>
-                <tbody><tr><td>Open + In Progress statuses</td><td style="font-size:1.2rem;"><strong>${currActive}</strong></td></tr><tr><td>Relevant with services desk</td><td style="font-size:1.2rem;"><strong>${currRelevant}</strong></td></tr><tr><td>Awaiting response over 24 hours</td><td style="font-size:1.2rem;"><strong>${currNoResp}</strong></td></tr><tr><td>All listed statuses</td><td style="font-size:1.2rem;"><strong>${totalListed}</strong></td></tr></tbody></table>
-            </div>
-            <div class="glass-panel exec-table-panel">
-              <table><thead style="background:var(--th-bg);"><tr><th colspan="4" style="font-size: 1rem; color: var(--accent);">Week-over-week comparison</th></tr><tr><th style="font-size:0.75rem;">Metric</th><th style="font-size:0.75rem;">Prior</th><th style="font-size:0.75rem;">Current</th><th style="font-size:0.75rem;">Change</th></tr></thead>
-                <tbody><tr><td>All listed statuses</td><td>${priorTotalListed}</td><td><strong>${totalListed}</strong></td><td><span style="color:${dfTot > 0 ? '#ef4444' : '#10b981'}; font-weight:bold;">${dTs}</span></td></tr><tr><td>Open + In Progress</td><td>${priorActive}</td><td><strong>${currActive}</strong></td><td><span style="color:${dfAct > 0 ? '#ef4444' : '#10b981'}; font-weight:bold;">${dAs}</span></td></tr><tr><td>Relevant with services desk</td><td>${priorRelevant}</td><td><strong>${currRelevant}</strong></td><td><span style="color:${dfRel > 0 ? '#ef4444' : '#10b981'}; font-weight:bold;">${dRs}</span></td></tr><tr><td>Awaiting response >24h</td><td>${priorNoResp}</td><td><strong>${currNoResp}</strong></td><td><span style="color:${dfNR > 0 ? '#ef4444' : '#10b981'}; font-weight:bold;">${dNRs}</span></td></tr></tbody></table>
-            </div>
-          </div>
-          <div class="exec-grid-container">
-            <div class="glass-panel exec-table-panel" style="height:fit-content;">
-              <table><thead style="background:var(--th-bg);"><tr><th colspan="3" style="font-size: 1rem; color: var(--accent);">Status breakdown</th></tr><tr><th style="font-size:0.75rem;">Status</th><th style="font-size:0.75rem;">Tickets</th><th style="font-size:0.75rem;">Share</th></tr></thead><tbody>${statHtml}</tbody></table>
-            </div>
-            <div class="glass-panel exec-table-panel" style="height:fit-content;">
-              <table><thead style="background:var(--th-bg);"><tr><th colspan="3" style="font-size: 1rem; color: var(--accent);">Responses beyond 24 hours</th></tr><tr><th style="font-size:0.75rem;">Ticket ID</th><th style="font-size:0.75rem;">Last modified</th><th style="font-size:0.75rem;">Hours reported</th></tr></thead><tbody>${unrespHtml}</tbody></table>
-              <table style="margin-top: 20px;"><thead style="background:var(--th-bg);"><tr><th colspan="2" style="font-size: 1rem; color: var(--accent);">Active-work composition</th></tr></thead><tbody><tr><td>Open</td><td><strong>${sC['Open'] || 0}</strong></td></tr><tr><td>In Progress</td><td><strong>${sC['In Progress'] || 0}</strong></td></tr></tbody></table>
-            </div>
-          </div>
+           <div class="exec-grid-container">
+              <div class="glass-panel exec-table-panel">
+                 <table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="font-size: 1rem; color: var(--accent);">Current service workload</th></tr></thead>
+                    <tbody><tr><td>Open + In Progress statuses</td><td style="font-size:1.2rem;"><strong>${currActive}</strong></td></tr><tr><td>Relevant with services desk</td><td style="font-size:1.2rem;"><strong>${currRelevant}</strong></td></tr><tr><td>Awaiting response over 24 hours</td><td style="font-size:1.2rem;"><strong>${currNoResp}</strong></td></tr><tr><td>All listed statuses</td><td style="font-size:1.2rem;"><strong>${totalListed}</strong></td></tr></tbody></table>
+              </div>
+              <div class="glass-panel exec-table-panel">
+                 <table><thead style="background:var(--th-bg);"><tr><th colspan="4" style="font-size: 1rem; color: var(--accent);">Week-over-week comparison</th></tr><tr><th style="font-size:0.75rem;">Metric</th><th style="font-size:0.75rem;">Prior</th><th style="font-size:0.75rem;">Current</th><th style="font-size:0.75rem;">Change</th></tr></thead>
+                    <tbody><tr><td>All listed statuses</td><td>${priorTotalListed}</td><td><strong>${totalListed}</strong></td><td><span style="color:${dfTot>0?'#ef4444':'#10b981'}; font-weight:bold;">${dTs}</span></td></tr><tr><td>Open + In Progress</td><td>${priorActive}</td><td><strong>${currActive}</strong></td><td><span style="color:${dfAct>0?'#ef4444':'#10b981'}; font-weight:bold;">${dAs}</span></td></tr><tr><td>Relevant with services desk</td><td>${priorRelevant}</td><td><strong>${currRelevant}</strong></td><td><span style="color:${dfRel>0?'#ef4444':'#10b981'}; font-weight:bold;">${dRs}</span></td></tr><tr><td>Awaiting response >24h</td><td>${priorNoResp}</td><td><strong>${currNoResp}</strong></td><td><span style="color:${dfNR>0?'#ef4444':'#10b981'}; font-weight:bold;">${dNRs}</span></td></tr></tbody></table>
+              </div>
+           </div>
+           <div class="exec-grid-container">
+              <div class="glass-panel exec-table-panel" style="height:fit-content;">
+                 <table><thead style="background:var(--th-bg);"><tr><th colspan="3" style="font-size: 1rem; color: var(--accent);">Status breakdown</th></tr><tr><th style="font-size:0.75rem;">Status</th><th style="font-size:0.75rem;">Tickets</th><th style="font-size:0.75rem;">Share</th></tr></thead><tbody>${statHtml}</tbody></table>
+              </div>
+              <div class="glass-panel exec-table-panel" style="height:fit-content;">
+                 <table><thead style="background:var(--th-bg);"><tr><th colspan="3" style="font-size: 1rem; color: var(--accent);">Responses beyond 24 hours</th></tr><tr><th style="font-size:0.75rem;">Ticket ID</th><th style="font-size:0.75rem;">Last modified</th><th style="font-size:0.75rem;">Hours reported</th></tr></thead><tbody>${unrespHtml}</tbody></table>
+                 <table style="margin-top: 20px;"><thead style="background:var(--th-bg);"><tr><th colspan="2" style="font-size: 1rem; color: var(--accent);">Active-work composition</th></tr></thead><tbody><tr><td>Open</td><td><strong>${sC['Open'] || 0}</strong></td></tr><tr><td>In Progress</td><td><strong>${sC['In Progress'] || 0}</strong></td></tr></tbody></table>
+              </div>
+           </div>
         `;
         return;
       }
 
       if (deptFilter === 'Development') {
         const startOfThisWeek = getETMidnightForOffset(-7);
-        let thisWeekOpen = 0, lastWeekOpen = 0, devCompletedThisWeek = 0, devCompletedLastWeek = 0, clientAwaiting = 0, clientAwaitingLastWeek = 0;
+        const startOfLastWeek = getETMidnightForOffset(-14);
+
+        let thisWeekOpen = 0, lastWeekOpen = 0;
+        let devCompletedThisWeek = 0, devCompletedLastWeek = 0;
+        let clientAwaiting = 0, clientAwaitingLastWeek = 0;
         let moduleCounts = {};
 
         baseData.forEach(t => {
@@ -319,8 +343,10 @@
           const stat = (t.status || '').toLowerCase();
           const cDate = new Date(t.createdTime);
           const closedDate = t.closedTime ? new Date(t.closedTime) : null;
+          
           let mName = (t.module && t.module.trim() !== '' && t.module !== 'N/A') ? t.module : 'No Module Selected';
           if (mName === 'General') mName = 'No Module Selected';
+          
           const isDevComp = stat.includes('releasepending') || stat.includes('dev-completed') || stat.includes('resolved');
           const isAwaiting = stat.includes('awaiting response') || stat.includes('client awaiting');
 
@@ -330,6 +356,7 @@
             if (isDevComp) devCompletedThisWeek++;
             if (isAwaiting) clientAwaiting++;
           }
+
           let createdBeforeThisWeek = cDate < startOfThisWeek;
           let closedThisWeek = isClosed && closedDate && closedDate >= startOfThisWeek;
           if (createdBeforeThisWeek && (!isClosed || closedThisWeek)) {
@@ -351,7 +378,7 @@
         const modArray = Object.entries(moduleCounts).sort((a, b) => b[1] - a[1]);
         const top10 = modArray.slice(0, 10);
         const remaining = modArray.slice(10);
-
+        
         let top3Sum = 0; let top3Names = [];
         top10.slice(0, 3).forEach(m => { top3Sum += m[1]; top3Names.push(m[0]); });
         const top3Percent = thisWeekOpen > 0 ? ((top3Sum / thisWeekOpen) * 100).toFixed(2) : 0;
@@ -381,9 +408,9 @@
         payload.push(["TOP 10 MODULES WITH MAXIMUM TICKETS: @Shailesh Tayde please review the top affected modules.", "", "", ""]);
         payload.push(["Rank", "Module", "Ticket Count", "Status Indicator"]);
         top10.forEach((m, idx) => {
-          let dotText = 'Normal';
-          if (idx < 3) dotText = 'High Priority'; else if (idx < 5) dotText = 'Medium Priority';
-          payload.push([idx + 1, m[0], m[1], dotText]);
+          let dotText = 'Normal'; 
+          if (idx < 3) dotText = 'High Priority'; else if (idx < 5) dotText = 'Medium Priority'; 
+          payload.push([idx+1, m[0], m[1], dotText]);
         });
         payload.push(padRow);
         payload.push(["Focus Areas:", `The top 3 modules (${top3Names.join(', ')}) account for ${top3Sum} tickets, approximately ${top3Percent}% of all open tickets.`, "", ""]);
@@ -396,9 +423,9 @@
         state.executive.payloadArray = payload;
         document.getElementById('execTotalCount').innerText = thisWeekOpen;
 
-        let html = `<div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel" style="padding: 20px;"><h3 style="margin-top:0; color: var(--accent);">EXECUTIVE SUMMARY</h3><strong style="font-size: 1.1rem;">Overall Status:</strong><ul style="margin-top: 10px; line-height: 1.8; font-size: 1rem;"><li><strong>Total Open Tickets:</strong> ${thisWeekOpen} ${openChangeText}</li><li><strong>Week-over-Week ${openChange >= 0 ? 'Increase' : 'Decrease'}:</strong> ${Math.abs(openChange)} tickets</li><li><strong>Dev-Completed Tickets:</strong> ${devCompletedThisWeek} tickets</li><li><strong>Awaiting Client Response:</strong> ${clientAwaiting}</li></ul><strong style="font-size: 1.1rem; display:inline-block; margin-top: 15px;">Adjusted Active Count</strong><ul style="margin-top: 10px; line-height: 1.8; font-size: 1rem;"><li><strong>Active Tickets (excluding dev-completed):</strong> ${adjustedActive}</li><li><strong>Week-over-Week ${adjChange >= 0 ? 'Increase' : 'Decrease'}:</strong> ${Math.abs(adjChange)} tickets (from ${lastWeekAdjusted})</li></ul></div></div><div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel"><h3 style="padding: 15px 20px 0; margin: 0; color: var(--accent);">KEY METRICS</h3><table style="margin-top: 10px;"><thead style="background:var(--th-bg);"><tr><th>Metric</th><th>This Week</th><th>Last Week</th><th>Change</th></tr></thead><tbody><tr><td>Total Open Tickets</td><td>${thisWeekOpen}</td><td>${lastWeekOpen}</td><td><span style="color:${openChange > 0 ? '#10b981' : '#ef4444'}; font-weight:bold;">${formatChange(openChange)}</span></td></tr><tr><td>Active Tickets (excl. dev-completed)</td><td>${adjustedActive}</td><td>${lastWeekAdjusted}</td><td><span style="color:${adjChange > 0 ? '#10b981' : '#ef4444'}; font-weight:bold;">${formatChange(adjChange)}</span></td></tr><tr><td>Dev-Completed</td><td>${devCompletedThisWeek}</td><td>${devCompletedLastWeek}</td><td><span style="color:${devCompChange > 0 ? '#10b981' : '#ef4444'}; font-weight:bold;">${formatChange(devCompChange)}</span></td></tr><tr><td>Client Awaiting</td><td>${clientAwaiting}</td><td>${clientAwaitingLastWeek}</td><td><span style="color:${awaitChange > 0 ? '#ef4444' : '#10b981'}; font-weight:bold;">${formatChange(awaitChange)}</span></td></tr></tbody></table></div></div><div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel"><h3 style="padding: 15px 20px 0; margin: 0; color: var(--accent); text-transform: uppercase;">TOP 10 MODULES WITH MAXIMUM TICKETS: <span style="font-weight:normal; font-size:0.9rem; color:var(--text-main);">@Shailesh Tayde please review the top affected modules.</span></h3><table style="margin-top: 10px;"><thead style="background:var(--th-bg);"><tr><th>Rank</th><th>Module</th><th>Ticket Count</th><th>Status Indicator</th></tr></thead><tbody>`;
+        let html = `<div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel" style="padding: 20px;"><h3 style="margin-top:0; color: var(--accent);">EXECUTIVE SUMMARY</h3><strong style="font-size: 1.1rem;">Overall Status:</strong><ul style="margin-top: 10px; line-height: 1.8; font-size: 1rem;"><li><strong>Total Open Tickets:</strong> ${thisWeekOpen} ${openChangeText}</li><li><strong>Week-over-Week ${openChange >= 0 ? 'Increase' : 'Decrease'}:</strong> ${Math.abs(openChange)} tickets</li><li><strong>Dev-Completed Tickets:</strong> ${devCompletedThisWeek} tickets</li><li><strong>Awaiting Client Response:</strong> ${clientAwaiting}</li></ul><strong style="font-size: 1.1rem; display:inline-block; margin-top: 15px;">Adjusted Active Count</strong><ul style="margin-top: 10px; line-height: 1.8; font-size: 1rem;"><li><strong>Active Tickets (excluding dev-completed):</strong> ${adjustedActive}</li><li><strong>Week-over-Week ${adjChange >= 0 ? 'Increase' : 'Decrease'}:</strong> ${Math.abs(adjChange)} tickets (from ${lastWeekAdjusted})</li></ul></div></div><div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel"><h3 style="padding: 15px 20px 0; margin: 0; color: var(--accent);">KEY METRICS</h3><table style="margin-top: 10px;"><thead style="background:var(--th-bg);"><tr><th>Metric</th><th>This Week</th><th>Last Week</th><th>Change</th></tr></thead><tbody><tr><td>Total Open Tickets</td><td>${thisWeekOpen}</td><td>${lastWeekOpen}</td><td><span style="color:${openChange>0?'#10b981':'#ef4444'}; font-weight:bold;">${formatChange(openChange)}</span></td></tr><tr><td>Active Tickets (excl. dev-completed)</td><td>${adjustedActive}</td><td>${lastWeekAdjusted}</td><td><span style="color:${adjChange>0?'#10b981':'#ef4444'}; font-weight:bold;">${formatChange(adjChange)}</span></td></tr><tr><td>Dev-Completed</td><td>${devCompletedThisWeek}</td><td>${devCompletedLastWeek}</td><td><span style="color:${devCompChange>0?'#10b981':'#ef4444'}; font-weight:bold;">${formatChange(devCompChange)}</span></td></tr><tr><td>Client Awaiting</td><td>${clientAwaiting}</td><td>${clientAwaitingLastWeek}</td><td><span style="color:${awaitChange>0?'#ef4444':'#10b981'}; font-weight:bold;">${formatChange(awaitChange)}</span></td></tr></tbody></table></div></div><div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel"><h3 style="padding: 15px 20px 0; margin: 0; color: var(--accent); text-transform: uppercase;">TOP 10 MODULES WITH MAXIMUM TICKETS: <span style="font-weight:normal; font-size:0.9rem; color:var(--text-main);">@Shailesh Tayde please review the top affected modules.</span></h3><table style="margin-top: 10px;"><thead style="background:var(--th-bg);"><tr><th>Rank</th><th>Module</th><th>Ticket Count</th><th>Status Indicator</th></tr></thead><tbody>`;
         if (top10.length === 0) { html += `<tr><td colspan="4" style="text-align:center;">No data available</td></tr>`; } else { top10.forEach((m, idx) => { let rank = idx + 1; let dotColor = '#10b981'; let dotText = 'Normal'; if (rank <= 3) { dotColor = '#ef4444'; dotText = 'High Priority'; } else if (rank <= 5) { dotColor = '#eab308'; dotText = 'Medium Priority'; } html += `<tr><td>${rank}</td><td><strong>${m[0]}</strong></td><td>${m[1]}</td><td><span style="color:${dotColor}; font-size:1.2rem; vertical-align:middle;">●</span> ${dotText}</td></tr>`; }); }
-        html += `</tbody></table><div style="padding: 15px 20px;"><strong>Focus Areas:</strong> The top 3 modules (${top3Names.join(', ')}) account for <strong>${top3Sum} tickets</strong>, approximately <strong>${top3Percent}%</strong> of all open tickets.</div></div></div><div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel" style="padding: 20px;"><h3 style="margin-top:0; color: var(--accent); text-transform: uppercase;">COMPLETE MODULE BREAKDOWN</h3><p style="margin-top:0;"><strong>Detailed Report Available:</strong></p><p><strong>Additional Modules with Active Tickets:</strong> <a href="#" style="color:#0A84FF;">Module Report, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</a></p><ul style="line-height: 1.6; margin-top: 10px;">`;
+        html += `</tbody></table><div style="padding: 15px 20px;"><strong>Focus Areas:</strong> The top 3 modules (${top3Names.join(', ')}) account for <strong>${top3Sum} tickets</strong>, approximately <strong>${top3Percent}%</strong> of all open tickets.</div></div></div><div class="exec-grid-container" style="grid-template-columns: 1fr;"><div class="glass-panel exec-table-panel" style="padding: 20px;"><h3 style="margin-top:0; color: var(--accent); text-transform: uppercase;">COMPLETE MODULE BREAKDOWN</h3><p style="margin-top:0;"><strong>Detailed Report Available:</strong></p><p><strong>Additional Modules with Active Tickets:</strong> <a href="#" style="color:#0A84FF;">Module Report, ${new Date().toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' })}</a></p><ul style="line-height: 1.6; margin-top: 10px;">`;
         if (remaining.length === 0) { html += `<li><em>No additional modules.</em></li>`; } else { remaining.forEach(m => { html += `<li>${m[0]}: ${m[1]} tickets</li>`; }); }
         html += `</ul></div></div>`;
 
@@ -409,15 +436,15 @@
       let totalActive = 0; let deptCounts = {}; let last7Created = 0, last7Active = 0, last7Closed = 0;
       let moduleCounts = {}; let statusCounts = {}; let priorityCounts = {}; let last7AssigneeCounts = {};
       let critTickets = []; let secTickets = [];
-      let customResolvedTimes = JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}');
-
+      let customResolvedTimes = getSharedResolvedTimes();
+      
       baseData.forEach(t => {
         const isClosed = (t.status || '').toLowerCase().includes('clos') && !(t.status || '').toLowerCase().includes('temp');
         const dName = t.department ? t.department.name : 'General';
         const cDate = new Date(t.createdTime);
         const closedDate = t.closedTime ? new Date(t.closedTime) : null;
         const stat = t.status || 'Open';
-
+        
         if (cDate >= last7DaysDate) {
           last7Created++;
           if (!isClosed) {
@@ -426,12 +453,14 @@
             last7AssigneeCounts[aName] = (last7AssigneeCounts[aName] || 0) + 1;
           }
         }
+        
         if (isClosed && closedDate && closedDate >= last7DaysDate) last7Closed++;
 
         if (cDate >= last7DaysDate) {
           let mName = (t.module && t.module.trim() !== '' && t.module !== 'N/A') ? t.module : 'No Module Selected';
           if (mName === 'General') mName = 'No Module Selected';
           moduleCounts[mName] = (moduleCounts[mName] || 0) + 1;
+
           const pr = (t.priority || '').toLowerCase();
           const su = (t.subject || '').toLowerCase();
           if (pr === 'critical' || su.includes('critical')) critTickets.push(t);
@@ -447,17 +476,17 @@
         }
       });
 
-      const deptList = Object.entries(deptCounts).sort((a, b) => b[1] - a[1]);
+      const deptList = Object.entries(deptCounts).sort((a,b)=>b[1]-a[1]);
       let deptHTML = deptList.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No active tickets</td></tr>` : deptList.map(([d, c]) => `<tr><td>${d}</td><td><strong>${c}</strong></td></tr>`).join('');
-      const topAssigneesArray = Object.entries(last7AssigneeCounts).filter(([name]) => name !== 'Unassigned').sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const topAssigneesArray = Object.entries(last7AssigneeCounts).filter(([name]) => name !== 'Unassigned').sort((a,b)=>b[1]-a[1]).slice(0, 5);
       let assigneesHTML = topAssigneesArray.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No active assignments in timeframe</td></tr>` : topAssigneesArray.map(a => `<tr><td>${a[0]}</td><td><strong>${a[1]}</strong></td></tr>`).join('');
-      const modArray = Object.entries(moduleCounts).map(([m, c]) => ({ mod: m, count: c })).sort((a, b) => b.count - a.count).slice(0, 5);
+      const modArray = Object.entries(moduleCounts).map(([m, c]) => ({ mod: m, count: c })).sort((a,b)=>b.count - a.count).slice(0, 5);
       let modHTML = modArray.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No module activity</td></tr>` : modArray.map(m => `<tr><td>${m.mod}</td><td><strong>${m.count}</strong></td></tr>`).join('');
       let critHTML = critTickets.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No critical tickets in timeframe</td></tr>` : critTickets.map(t => `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber || t.id}</a></td><td><strong>${customResolvedTimes[t.id] || '-'}</strong></td></tr>`).join('');
-      const statArr = Object.entries(statusCounts).sort((a, b) => b[1] - a[1]);
-      let statHTML = statArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No status data</td></tr>` : statArr.map(([k, v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join('');
-      const prioArr = Object.entries(priorityCounts).sort((a, b) => b[1] - a[1]);
-      let priorityHTML = prioArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No priority data</td></tr>` : prioArr.map(([k, v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join('');
+      const statArr = Object.entries(statusCounts).sort((a,b)=>b[1]-a[1]);
+      let statHTML = statArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No status data</td></tr>` : statArr.map(([k,v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join('');
+      const prioArr = Object.entries(priorityCounts).sort((a,b)=>b[1]-a[1]);
+      let priorityHTML = prioArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No priority data</td></tr>` : prioArr.map(([k,v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join('');
       let secHTML = secTickets.length === 0 ? `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No active security tickets</td></tr>` : secTickets.map(t => {
         const ageDays = Math.floor((new Date() - new Date(t.createdTime)) / (1000 * 60 * 60 * 24));
         return `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber || t.id}</a></td><td><strong>${t.subject}</strong></td><td><span class="priority-badge" style="background:#ef4444;">${ageDays} days</span></td><td>${t.clientName}</td></tr>`;
@@ -468,7 +497,7 @@
       payload.push(["", "", "", "", ""]);
       payload.push(["Total Active Tickets", totalActive, "", `Last 7 Days (${dateRangeStr})`, last7Created]);
       const maxTopRows = Math.max(deptList.length, 2);
-      for (let i = 0; i < maxTopRows; i++) {
+      for(let i=0; i<maxTopRows; i++) {
         const dName = deptList[i] ? deptList[i][0] : ""; const dCount = deptList[i] ? deptList[i][1] : "";
         let rName = "", rCount = ""; if (i === 0) { rName = "Active"; rCount = last7Active; } else if (i === 1) { rName = "Closed"; rCount = last7Closed; }
         payload.push([dName, dCount, "", rName, rCount]);
@@ -479,7 +508,7 @@
       payload.push(["Module wise tickets reported", "(Issue/Bug)", "", "Critical Tickets", ""]);
       payload.push(["Module", "No. of Tickets", "", "Tickets", "Resolution Time"]);
       const maxMetricRows = Math.max(critTickets.length, modArray.length);
-      for (let i = 0; i < maxMetricRows; i++) {
+      for(let i=0; i<maxMetricRows; i++) {
         const mStr = modArray[i] ? modArray[i].mod : ""; const cStr = modArray[i] ? modArray[i].count : "";
         const tStr = critTickets[i] ? (critTickets[i].ticketNumber || critTickets[i].id) : "";
         const rStr = critTickets[i] ? (customResolvedTimes[critTickets[i].id] || "-") : "";
@@ -494,7 +523,7 @@
       payload.push(["", "", "", "", ""]);
       payload.push(["Status wise count", "", "", "Priority wise count", ""]);
       const maxStatPrioRows = Math.max(statArr.length, prioArr.length);
-      for (let i = 0; i < maxStatPrioRows; i++) {
+      for(let i=0; i<maxStatPrioRows; i++) {
         const sName = statArr[i] ? statArr[i][0] : ""; const sCount = statArr[i] ? statArr[i][1] : "";
         const pName = prioArr[i] ? prioArr[i][0] : ""; const pCount = prioArr[i] ? prioArr[i][1] : "";
         payload.push([sName, sCount, "", pName, pCount]);
@@ -511,13 +540,13 @@
       state.executive.payloadArray = payload;
 
       document.getElementById('execWidgetsContainer').innerHTML = `
-        <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2">Department Breakdown</th></tr></thead><tbody>${deptHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th>Last 7 Days <span style="font-weight:normal; font-size:0.8rem;">(${dateRangeStr})</span></th><th style="font-size:1.2rem; color:var(--accent);">${last7Created}</th></tr></thead><tbody><tr><td>Active</td><td><strong>${last7Active}</strong></td></tr><tr><td>Closed</td><td><strong>${last7Closed}</strong></td></tr></tbody></table></div></div>
-        <div class="section-title" style="margin-top: 15px;">Last 7 Days Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(${dateRangeStr})</span></div>
-        <div class="exec-grid-container"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Module wise tickets reported (Issue/Bug)</th></tr><tr><th>Module</th><th>No. of Tickets</th></tr></thead><tbody>${modHTML}</tbody></table></div><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Critical Tickets</th></tr><tr><th>Tickets</th><th>Resolution Time</th></tr></thead><tbody>${critHTML}</tbody></table></div></div>
-        <div class="exec-grid-container" style="margin-top: 25px;"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center; color:var(--text-main);">Top 5 Agents by Active Workload (Recent)</th></tr><tr><th>Agent Name</th><th>Active Tickets</th></tr></thead><tbody>${assigneesHTML}</tbody></table></div><div></div></div>
-        <div class="section-title" style="margin-top: 35px;">Active Ticket Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(All Time)</span></div>
-        <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Status wise count</th></tr></thead><tbody>${statHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Priority wise count</th></tr></thead><tbody>${priorityHTML}</tbody></table></div></div>
-        <div class="glass-panel exec-table-panel" style="margin-top: 20px;"><table><thead style="background:var(--th-bg);"><tr><th colspan="4" style="text-align:center;">Active Security Tickets</th></tr><tr><th>Ticket #</th><th>Subject</th><th>Age</th><th>Client Name</th></tr></thead><tbody>${secHTML}</tbody></table></div>
+         <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2">Department Breakdown</th></tr></thead><tbody>${deptHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th>Last 7 Days <span style="font-weight:normal; font-size:0.8rem;">(${dateRangeStr})</span></th><th style="font-size:1.2rem; color:var(--accent);">${last7Created}</th></tr></thead><tbody><tr><td>Active</td><td><strong>${last7Active}</strong></td></tr><tr><td>Closed</td><td><strong>${last7Closed}</strong></td></tr></tbody></table></div></div>
+         <div class="section-title" style="margin-top: 15px;">Last 7 Days Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(${dateRangeStr})</span></div>
+         <div class="exec-grid-container"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Module wise tickets reported (Issue/Bug)</th></tr><tr><th>Module</th><th>No. of Tickets</th></tr></thead><tbody>${modHTML}</tbody></table></div><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Critical Tickets</th></tr><tr><th>Tickets</th><th>Resolution Time</th></tr></thead><tbody>${critHTML}</tbody></table></div></div>
+         <div class="exec-grid-container" style="margin-top: 25px;"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center; color:var(--text-main);">Top 5 Agents by Active Workload (Recent)</th></tr><tr><th>Agent Name</th><th>Active Tickets</th></tr></thead><tbody>${assigneesHTML}</tbody></table></div><div></div></div>
+         <div class="section-title" style="margin-top: 35px;">Active Ticket Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(All Time)</span></div>
+         <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Status wise count</th></tr></thead><tbody>${statHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Priority wise count</th></tr></thead><tbody>${priorityHTML}</tbody></table></div></div>
+         <div class="glass-panel exec-table-panel" style="margin-top: 20px;"><table><thead style="background:var(--th-bg);"><tr><th colspan="4" style="text-align:center;">Active Security Tickets</th></tr><tr><th>Ticket #</th><th>Subject</th><th>Age</th><th>Client Name</th></tr></thead><tbody>${secHTML}</tbody></table></div>
       `;
     }
 
@@ -527,40 +556,60 @@
 
     async function exportExecutiveToSheet() {
       const btn = document.getElementById('btnSyncExec');
-      btn.innerText = "Syncing..."; btn.disabled = true;
+      btn.innerText = "Syncing...";
+      btn.disabled = true;
       try {
         const deptName = state.executive.currentDept === 'All' ? 'Global' : state.executive.currentDept;
         const tabStr = `Weekly ${deptName} - ${getFormattedDateForTab()}`;
-        const res = await fetch(PROXY_URL, {
+
+        const res = await fetch(PROXY_URL, { 
           method: 'POST', credentials: 'omit',
-          body: JSON.stringify({ action: 'syncToSheet', tabName: tabStr, sheetData: state.executive.payloadArray })
+          body: JSON.stringify({ action: 'syncToSheet', tabName: tabStr, sheetData: state.executive.payloadArray }) 
         });
         const result = await res.json();
-        if (result.error) throw new Error(result.error);
-        btn.innerText = "✅ Synced to Sheets!"; btn.style.backgroundColor = "#34C759";
-      } catch (e) {
-        alert("Sync failed: " + e.message); btn.innerText = "Sync Failed"; btn.style.backgroundColor = "#FF3B30";
+        if(result.error) throw new Error(result.error);
+        
+        btn.innerText = "✅ Synced to Sheets!";
+        btn.style.backgroundColor = "#34C759";
+      } catch(e) {
+        alert("Sync failed: " + e.message);
+        btn.innerText = "Sync Failed";
+        btn.style.backgroundColor = "#FF3B30";
       }
-      setTimeout(() => { btn.innerText = "Sync to Google Sheets"; btn.style.backgroundColor = "var(--accent)"; btn.disabled = false; }, 3000);
+      setTimeout(() => {
+        btn.innerText = "Sync to Google Sheets";
+        btn.style.backgroundColor = "var(--accent)";
+        btn.disabled = false;
+      }, 3000);
     }
 
     async function exportModuleToSheet() {
       const btn = document.getElementById('btnSyncModule');
-      btn.innerText = "Syncing..."; btn.disabled = true;
+      btn.innerText = "Syncing...";
+      btn.disabled = true;
       try {
         const deptName = state.executive.currentDept === 'All' ? 'Global' : state.executive.currentDept;
         const tabStr = `Weekly Module ${deptName} - ${getFormattedDateForTab()}`;
-        const res = await fetch(PROXY_URL, {
+
+        const res = await fetch(PROXY_URL, { 
           method: 'POST', credentials: 'omit',
-          body: JSON.stringify({ action: 'syncToSheet', tabName: tabStr, sheetData: state.executive.modulePayloadArray })
+          body: JSON.stringify({ action: 'syncToSheet', tabName: tabStr, sheetData: state.executive.modulePayloadArray }) 
         });
         const result = await res.json();
-        if (result.error) throw new Error(result.error);
-        btn.innerText = "✅ Synced to Sheets!"; btn.style.backgroundColor = "#34C759";
-      } catch (e) {
-        alert("Sync failed: " + e.message); btn.innerText = "Sync Failed"; btn.style.backgroundColor = "#FF3B30";
+        if(result.error) throw new Error(result.error);
+        
+        btn.innerText = "✅ Synced to Sheets!";
+        btn.style.backgroundColor = "#34C759";
+      } catch(e) {
+        alert("Sync failed: " + e.message);
+        btn.innerText = "Sync Failed";
+        btn.style.backgroundColor = "#FF3B30";
       }
-      setTimeout(() => { btn.innerText = "Sync to Google Sheets"; btn.style.backgroundColor = "#0A84FF"; btn.disabled = false; }, 3000);
+      setTimeout(() => {
+        btn.innerText = "Sync to Google Sheets";
+        btn.style.backgroundColor = "#0A84FF";
+        btn.disabled = false;
+      }, 3000);
     }
 
     function generateModuleReport() {
