@@ -11,6 +11,75 @@
   <link rel="stylesheet" href="../shared.css">
 </head>
 <body>
+  <!-- IN-PAGE DRILL-DOWN MODAL -->
+  <div id="analyticsDrilldownModal" class="modal-overlay" onclick="if(event.target===this) closeAnalyticsDrilldown()">
+    <div class="drilldown-modal-box animate-in">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:15px; border-bottom:1px solid var(--glass-border); padding-bottom:14px; margin-bottom:16px;">
+        <div>
+          <h3 id="drilldownTitle" style="margin:0; font-size:1.3rem; font-weight:800;">Ticket Breakdown</h3>
+          <p id="drilldownSubtitle" style="margin:4px 0 0 0; font-size:0.84rem; color:var(--text-muted);"></p>
+        </div>
+        <button class="icon-btn" onclick="closeAnalyticsDrilldown()" title="Close">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+      </div>
+
+      <!-- Drill-Down Filter Bar -->
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:16px;">
+        <div class="filter-group">
+          <label>Search</label>
+          <input type="text" id="ddSearchInput" class="filter-input" placeholder="Ticket #, Subject, Client..." onkeyup="applyDrilldownFilters()" style="width:200px; height:38px;">
+        </div>
+        <div class="filter-group">
+          <label>Status</label>
+          <select id="ddStatusFilter" class="filter-input" onchange="applyDrilldownFilters()" style="width:165px; height:38px;">
+            <option value="All">All Statuses</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Priority</label>
+          <select id="ddPrioFilter" class="filter-input" onchange="applyDrilldownFilters()" style="width:155px; height:38px;">
+            <option value="All">All Priorities</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Assignee</label>
+          <select id="ddAssigneeFilter" class="filter-input" onchange="applyDrilldownFilters()" style="width:180px; height:38px;">
+            <option value="All">All Assignees</option>
+          </select>
+        </div>
+
+        <div class="btn-group" style="margin-left:auto; align-items:center;">
+          <div style="display:flex; align-items:center; padding:0 14px; height:38px; background:rgba(10,132,255,0.12); border:1px solid rgba(10,132,255,0.25); border-radius:8px; color:var(--accent); font-weight:700; font-size:0.82rem;">
+            Showing: <span id="ddCountBadge" style="margin-left:6px; font-size:1.05rem;">0</span>
+          </div>
+          <button class="btn-action btn-clear" onclick="resetDrilldownFilters()" style="height:38px;">Clear</button>
+          <button class="btn-action btn-export" onclick="exportDrilldownToCSV()" style="height:38px;">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="drilldown-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket #</th>
+              <th>Client</th>
+              <th>Subject</th>
+              <th>Department</th>
+              <th>Module</th>
+              <th>Classification</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assignee</th>
+              <th>Created Date</th>
+            </tr>
+          </thead>
+          <tbody id="drilldownTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- SECURE APP WRAPPER -->
   <div id="view-secure-app" class="page-view">
     <div id="appHeader"></div>
@@ -22,7 +91,7 @@
       <div class="glass-panel analytics-filter-bar animate-in">
         <div>
           <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Live Support Operations &amp; Performance Tracking</h3>
-          <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-muted);">Real-time ticket volume, module distribution, classifications &amp; top enterprise accounts</p>
+          <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: var(--text-muted);">Click any KPI card or chart bar/slice to inspect &amp; export underlying tickets</p>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
@@ -66,8 +135,11 @@
       <!-- MAIN ANALYTICS CONTENT -->
       <div id="dashboardNewContainer" style="display:none;">
 
-        <!-- 5 KPI CARDS -->
+        <!-- 5 KPI CARDS (Monochrome SVG Icons, Clickable Drill-Down) -->
         <div class="analytics-kpi-grid animate-in delay-1" id="analyticsKpiGrid"></div>
+
+        <!-- NET BACKLOG DELTA INDICATOR (Received vs Closed 7D) -->
+        <div class="glass-panel net-delta-bar animate-in delay-1" id="netBacklogDeltaBar"></div>
 
         <!-- 4 VISUALIZATIONS GRID -->
         <div class="analytics-charts-grid animate-in delay-2">
@@ -85,7 +157,7 @@
                 <button class="role-btn" id="btnTrendMonthly" onclick="setTrendGranularity('Monthly')">Monthly</button>
               </div>
             </div>
-            <div style="position: relative; height: 260px; width: 100%;">
+            <div class="analytics-chart-canvas-wrap" style="position: relative; height: 260px; width: 100%;">
               <canvas id="trendChart"></canvas>
             </div>
           </div>
@@ -95,10 +167,10 @@
             <div class="analytics-chart-head">
               <div>
                 <h3 class="analytics-chart-title">Top Modules by Ticket Volume</h3>
-                <p class="analytics-chart-sub">High-volume platform &amp; feature categories in selected window</p>
+                <p class="analytics-chart-sub">Click any bar to view module tickets</p>
               </div>
             </div>
-            <div style="position: relative; height: 260px; width: 100%;">
+            <div class="analytics-chart-canvas-wrap" style="position: relative; height: 260px; width: 100%;">
               <canvas id="moduleChart"></canvas>
             </div>
           </div>
@@ -108,10 +180,10 @@
             <div class="analytics-chart-head">
               <div>
                 <h3 class="analytics-chart-title">Tickets by Classification</h3>
-                <p class="analytics-chart-sub">Composition &amp; nature of submissions</p>
+                <p class="analytics-chart-sub">Click any slice to inspect tickets</p>
               </div>
             </div>
-            <div style="position: relative; height: 245px; width: 100%;">
+            <div class="analytics-chart-canvas-wrap" style="position: relative; height: 245px; width: 100%;">
               <canvas id="classChart"></canvas>
             </div>
           </div>
@@ -121,10 +193,10 @@
             <div class="analytics-chart-head">
               <div>
                 <h3 class="analytics-chart-title">Top 10 Accounts (Highest Ticket Volume)</h3>
-                <p class="analytics-chart-sub">Enterprise accounts ranked by submitted ticket count</p>
+                <p class="analytics-chart-sub">Click any account bar to inspect its tickets</p>
               </div>
             </div>
-            <div style="position: relative; height: 245px; width: 100%;">
+            <div class="analytics-chart-canvas-wrap" style="position: relative; height: 245px; width: 100%;">
               <canvas id="accountChart"></canvas>
             </div>
           </div>
@@ -180,8 +252,26 @@
   <script>
     let chartsObj = { trend: null, module: null, classification: null, account: null };
     let trendGranularity = 'Daily';
-    let critTableScope = 'Open'; // 'Open' by default; toggleable to 'All'
+    let critTableScope = 'Open';
     let cachedCritList = [];
+
+    // Datasets stored for interactive click drill-downs
+    let analyticsDatasets = {
+      kpiTotalOpen: [],
+      kpiReceived7d: [],
+      kpiClosed7d: [],
+      kpiOpenInWindow: [],
+      kpiCrit7d: [],
+      windowTickets: [],
+      deptPrioFiltered: [],
+      trendBuckets: []
+    };
+
+    let drilldownState = {
+      title: '',
+      baseTickets: [],
+      filteredTickets: []
+    };
 
     window.onThemeToggled = function() {
       renderAnalyticsDashboard();
@@ -202,6 +292,24 @@
     function isTicketClosed(t) {
       const s = (t.status || '').toLowerCase();
       return s.includes('clos') && !s.includes('temp');
+    }
+
+    function normalizeModuleLabel(t) {
+      const raw = (t.module || '').trim();
+      if (!raw || raw === 'N/A' || raw === 'General' || raw.toLowerCase() === 'select') return 'Unspecified';
+      return raw;
+    }
+
+    function normalizeClassLabel(t) {
+      const raw = (t.classification || '').trim();
+      if (!raw || raw === 'N/A' || raw.toLowerCase() === 'select') return 'Unclassified';
+      return raw;
+    }
+
+    function normalizeAccountLabel(t) {
+      const raw = (t.clientName || '').trim();
+      if (!raw || raw === 'Unknown') return 'Unknown Client';
+      return raw;
     }
 
     function populateAnalyticsDropdowns() {
@@ -246,10 +354,7 @@
       trendGranularity = mode;
       ['Daily', 'Weekly', 'Monthly'].forEach(m => {
         const btn = document.getElementById(`btnTrend${m}`);
-        if (btn) {
-          if (m === mode) btn.classList.add('active');
-          else btn.classList.remove('active');
-        }
+        if (btn) btn.classList.toggle('active', m === mode);
       });
       if (shouldRender) renderAnalyticsDashboard();
     }
@@ -278,7 +383,6 @@
       const deptVal = document.getElementById('analyticsDeptFilter').value;
       const prioVal = document.getElementById('analyticsPrioFilter').value;
 
-      // 1. Filter by Department & Priority first (includes both open and closed tickets)
       const deptPrioFiltered = window.allGlobalTickets.filter(t => {
         const dName = t.department ? t.department.name : 'General';
         const pName = t.priority || 'None';
@@ -294,91 +398,125 @@
       if (dateWin === '7days') winMs = nowMs - (7 * DAY_MS);
       else if (dateWin === '30days') winMs = nowMs - (30 * DAY_MS);
 
-      // Window-filtered tickets (all submitted in window, including closed)
       const windowTickets = winMs
         ? deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= winMs)
         : deptPrioFiltered;
 
-      // 2. Compute 5 KPI Metrics
-      // KPI 1: Total Open Tickets (all currently open tickets in selected dept/priority)
-      const totalOpenTickets = deptPrioFiltered.filter(t => !isTicketClosed(t));
-      const openInWindow = windowTickets.filter(t => !isTicketClosed(t)).length;
+      const totalOpenList = deptPrioFiltered.filter(t => !isTicketClosed(t));
+      const openInWindowList = windowTickets.filter(t => !isTicketClosed(t));
 
-      // KPI 2: Received (7D) vs Previous 7D (ALL tickets submitted, including closed)
-      const received7d = deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= cutoff7d).length;
+      const received7dList = deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= cutoff7d);
       const receivedPrev7d = deptPrioFiltered.filter(t => {
         if (!t.createdTime) return false;
         const ms = new Date(t.createdTime).getTime();
         return ms >= cutoff14d && ms < cutoff7d;
       }).length;
 
-      // KPI 3: Closed (7D) vs Previous 7D
-      const closed7d = deptPrioFiltered.filter(t => isTicketClosed(t) && t.closedTime && new Date(t.closedTime).getTime() >= cutoff7d).length;
+      const closed7dList = deptPrioFiltered.filter(t => isTicketClosed(t) && t.closedTime && new Date(t.closedTime).getTime() >= cutoff7d);
       const closedPrev7d = deptPrioFiltered.filter(t => {
         if (!isTicketClosed(t) || !t.closedTime) return false;
         const ms = new Date(t.closedTime).getTime();
         return ms >= cutoff14d && ms < cutoff7d;
       }).length;
 
-      // KPI 4: Open in Selected Window
-      const activePct = deptPrioFiltered.length > 0 ? ((totalOpenTickets.length / deptPrioFiltered.length) * 100).toFixed(0) : 0;
+      const activePct = deptPrioFiltered.length > 0 ? ((totalOpenList.length / deptPrioFiltered.length) * 100).toFixed(0) : 0;
 
-      // KPI 5: Critical & Urgent Submitted Last 7D (all submitted, including closed) vs Previous 7D
       const isCritOrUrgent = (t) => {
         const pl = (t.priority || '').toLowerCase();
         return pl.includes('critical') || pl.includes('urgent');
       };
-      const crit7dAll = deptPrioFiltered.filter(t => isCritOrUrgent(t) && t.createdTime && new Date(t.createdTime).getTime() >= cutoff7d);
+      const crit7dList = deptPrioFiltered.filter(t => isCritOrUrgent(t) && t.createdTime && new Date(t.createdTime).getTime() >= cutoff7d);
       const critPrev7d = deptPrioFiltered.filter(t => {
         if (!isCritOrUrgent(t) || !t.createdTime) return false;
         const ms = new Date(t.createdTime).getTime();
         return ms >= cutoff14d && ms < cutoff7d;
       }).length;
 
+      analyticsDatasets.kpiTotalOpen = totalOpenList;
+      analyticsDatasets.kpiReceived7d = received7dList;
+      analyticsDatasets.kpiClosed7d = closed7dList;
+      analyticsDatasets.kpiOpenInWindow = openInWindowList;
+      analyticsDatasets.kpiCrit7d = crit7dList;
+      analyticsDatasets.windowTickets = windowTickets;
+      analyticsDatasets.deptPrioFiltered = deptPrioFiltered;
+
+      // Clean monochrome SVG icons matching header design
+      const svgTicket = `<svg width="20" height="20" fill="none" stroke="#0A84FF" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"></path></svg>`;
+      const svgInbox = `<svg width="20" height="20" fill="none" stroke="#34C759" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>`;
+      const svgCheck = `<svg width="20" height="20" fill="none" stroke="#5856D6" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+      const svgClock = `<svg width="20" height="20" fill="none" stroke="#FF9500" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+      const svgAlert = `<svg width="20" height="20" fill="none" stroke="#FF3B30" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+
       document.getElementById('analyticsKpiGrid').innerHTML = `
-        <div class="glass-panel analytics-kpi-card">
+        <div class="glass-panel analytics-kpi-card clickable-card" onclick="openKpiDrilldown('kpiTotalOpen', 'Total Open Tickets')">
           <div class="analytics-kpi-top">
             <span class="analytics-kpi-label">Total Open Tickets</span>
-            <span style="color:#0A84FF; font-size:1.1rem;">●</span>
+            ${svgTicket}
           </div>
-          <div class="analytics-kpi-val">${totalOpenTickets.length.toLocaleString()}</div>
-          <div class="analytics-kpi-sub" style="color:var(--text-muted);">${openInWindow.toLocaleString()} open created in selected window</div>
+          <div class="analytics-kpi-val">${totalOpenList.length.toLocaleString()}</div>
+          <div class="analytics-kpi-sub" style="color:var(--text-muted);">${openInWindowList.length.toLocaleString()} open created in window</div>
         </div>
 
-        <div class="glass-panel analytics-kpi-card">
+        <div class="glass-panel analytics-kpi-card clickable-card" onclick="openKpiDrilldown('kpiReceived7d', 'Received Tickets (Last 7 Days)')">
           <div class="analytics-kpi-top">
             <span class="analytics-kpi-label">Received (Last 7D)</span>
-            <span style="color:#34C759; font-size:1.1rem;">📥</span>
+            ${svgInbox}
           </div>
-          <div class="analytics-kpi-val">${received7d.toLocaleString()}</div>
-          <div class="analytics-kpi-sub">${formatPctDelta(received7d, receivedPrev7d, false)}</div>
+          <div class="analytics-kpi-val">${received7dList.length.toLocaleString()}</div>
+          <div class="analytics-kpi-sub">${formatPctDelta(received7dList.length, receivedPrev7d, false)}</div>
         </div>
 
-        <div class="glass-panel analytics-kpi-card">
+        <div class="glass-panel analytics-kpi-card clickable-card" onclick="openKpiDrilldown('kpiClosed7d', 'Closed Tickets (Last 7 Days)')">
           <div class="analytics-kpi-top">
             <span class="analytics-kpi-label">Closed (Last 7D)</span>
-            <span style="color:#5856D6; font-size:1.1rem;">✅</span>
+            ${svgCheck}
           </div>
-          <div class="analytics-kpi-val">${closed7d.toLocaleString()}</div>
-          <div class="analytics-kpi-sub">${formatPctDelta(closed7d, closedPrev7d, false)}</div>
+          <div class="analytics-kpi-val">${closed7dList.length.toLocaleString()}</div>
+          <div class="analytics-kpi-sub">${formatPctDelta(closed7dList.length, closedPrev7d, false)}</div>
         </div>
 
-        <div class="glass-panel analytics-kpi-card">
+        <div class="glass-panel analytics-kpi-card clickable-card" onclick="openKpiDrilldown('kpiOpenInWindow', 'Open Tickets Created in Selected Window')">
           <div class="analytics-kpi-top">
             <span class="analytics-kpi-label">Open in Window</span>
-            <span style="color:#FF9500; font-size:1.1rem;">⏳</span>
+            ${svgClock}
           </div>
-          <div class="analytics-kpi-val">${openInWindow.toLocaleString()}</div>
+          <div class="analytics-kpi-val">${openInWindowList.length.toLocaleString()}</div>
           <div class="analytics-kpi-sub" style="color:#FF9500;">${activePct}% of cached backlog active</div>
         </div>
 
-        <div class="glass-panel analytics-kpi-card kpi-crit">
+        <div class="glass-panel analytics-kpi-card kpi-crit clickable-card" onclick="openKpiDrilldown('kpiCrit7d', 'Critical & Urgent Tickets (Last 7 Days)')">
           <div class="analytics-kpi-top">
             <span class="analytics-kpi-label" style="color:#FF3B30;">Critical &amp; Urgent (7D)</span>
-            <span style="color:#FF3B30; font-size:1.1rem;">🚨</span>
+            ${svgAlert}
           </div>
-          <div class="analytics-kpi-val">${crit7dAll.length.toLocaleString()}</div>
-          <div class="analytics-kpi-sub">${formatPctDelta(crit7dAll.length, critPrev7d, true)}</div>
+          <div class="analytics-kpi-val">${crit7dList.length.toLocaleString()}</div>
+          <div class="analytics-kpi-sub">${formatPctDelta(crit7dList.length, critPrev7d, true)}</div>
+        </div>
+      `;
+
+      // Net Backlog Delta Strip (7-Day Intake vs. Resolution Velocity)
+      const netDelta = received7dList.length - closed7dList.length;
+      const isGrowing = netDelta > 0;
+      const isFlat = netDelta === 0;
+      const deltaBadgeStyle = isGrowing
+        ? 'background:rgba(255,59,48,0.15); color:#FF3B30; border:1px solid rgba(255,59,48,0.35);'
+        : (isFlat
+          ? 'background:rgba(148,163,184,0.16); color:var(--text-muted); border:1px solid var(--glass-border);'
+          : 'background:rgba(52,199,89,0.15); color:#34C759; border:1px solid rgba(52,199,89,0.35);');
+      const deltaText = isGrowing
+        ? `▲ +${netDelta} Net Backlog Growth (Receiving faster than closing)`
+        : (isFlat
+          ? `● 0 Net Change (Intake matches resolutions)`
+          : `▼ ${netDelta} Net Backlog Reduction (Burning down queue)`);
+      const closureRate = received7dList.length > 0 ? Math.round((closed7dList.length / received7dList.length) * 100) : 100;
+
+      document.getElementById('netBacklogDeltaBar').innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <span style="font-size:0.8rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted);">7-Day Backlog Velocity:</span>
+          <span class="net-delta-pill" style="${deltaBadgeStyle}">${deltaText}</span>
+        </div>
+        <div style="font-size:0.82rem; color:var(--text-muted); font-weight:600;">
+          7D Resolution Ratio: <strong style="color:var(--text-main);">${closureRate}%</strong> (${closed7dList.length} closed / ${received7dList.length} received)
         </div>
       `;
 
@@ -394,64 +532,62 @@
       let tLabels = [];
       let receivedSeries = [];
       let closedSeries = [];
+      let trendBuckets = [];
       const now = new Date();
 
       if (trendGranularity === 'Daily') {
         const daysBack = dateWin === '7days' ? 7 : 30;
-        document.getElementById('trendChartSubtitle').innerText = `Daily received (all incl. closed) vs. closed over last ${daysBack} days`;
+        document.getElementById('trendChartSubtitle').innerText = `Daily received (all incl. closed) vs. closed over last ${daysBack} days • Click point to inspect`;
         for (let i = daysBack - 1; i >= 0; i--) {
           const d = new Date(now); d.setDate(d.getDate() - i);
-          tLabels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+          const lbl = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          tLabels.push(lbl);
           const s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
           const e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).getTime();
-          receivedSeries.push(deptPrioFiltered.filter(t => {
-            if (!t.createdTime) return false;
-            const ms = new Date(t.createdTime).getTime();
-            return ms >= s && ms <= e;
-          }).length);
-          closedSeries.push(deptPrioFiltered.filter(t => {
-            if (!isTicketClosed(t) || !t.closedTime) return false;
-            const ms = new Date(t.closedTime).getTime();
-            return ms >= s && ms <= e;
-          }).length);
+          const recItems = deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= s && new Date(t.createdTime).getTime() <= e);
+          const clsItems = deptPrioFiltered.filter(t => isTicketClosed(t) && t.closedTime && new Date(t.closedTime).getTime() >= s && new Date(t.closedTime).getTime() <= e);
+          receivedSeries.push(recItems.length);
+          closedSeries.push(clsItems.length);
+          trendBuckets.push({ label: lbl, received: recItems, closed: clsItems });
         }
       } else if (trendGranularity === 'Weekly') {
         const weeksBack = 8;
-        document.getElementById('trendChartSubtitle').innerText = `Weekly received (all incl. closed) vs. closed over last ${weeksBack} weeks`;
+        document.getElementById('trendChartSubtitle').innerText = `Weekly received (all incl. closed) vs. closed over last ${weeksBack} weeks • Click point to inspect`;
         for (let i = weeksBack - 1; i >= 0; i--) {
           const endMs = nowMs - (i * 7 * DAY_MS);
           const startMs = endMs - (7 * DAY_MS);
           const lblDate = new Date(startMs);
-          tLabels.push(`Wk of ${lblDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
-          receivedSeries.push(deptPrioFiltered.filter(t => {
-            if (!t.createdTime) return false;
-            const ms = new Date(t.createdTime).getTime();
-            return ms >= startMs && ms < endMs;
-          }).length);
-          closedSeries.push(deptPrioFiltered.filter(t => {
-            if (!isTicketClosed(t) || !t.closedTime) return false;
-            const ms = new Date(t.closedTime).getTime();
-            return ms >= startMs && ms < endMs;
-          }).length);
+          const lbl = `Wk of ${lblDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+          tLabels.push(lbl);
+          const recItems = deptPrioFiltered.filter(t => t.createdTime && new Date(t.createdTime).getTime() >= startMs && new Date(t.createdTime).getTime() < endMs);
+          const clsItems = deptPrioFiltered.filter(t => isTicketClosed(t) && t.closedTime && new Date(t.closedTime).getTime() >= startMs && new Date(t.closedTime).getTime() < endMs);
+          receivedSeries.push(recItems.length);
+          closedSeries.push(clsItems.length);
+          trendBuckets.push({ label: lbl, received: recItems, closed: clsItems });
         }
       } else {
         const monthsBack = 6;
-        document.getElementById('trendChartSubtitle').innerText = `Monthly received (all incl. closed) vs. closed over last ${monthsBack} months`;
+        document.getElementById('trendChartSubtitle').innerText = `Monthly received (all incl. closed) vs. closed over last ${monthsBack} months • Click point to inspect`;
         for (let i = monthsBack - 1; i >= 0; i--) {
           const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-          tLabels.push(d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }));
-          receivedSeries.push(deptPrioFiltered.filter(t => {
+          const lbl = d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+          tLabels.push(lbl);
+          const recItems = deptPrioFiltered.filter(t => {
             if (!t.createdTime) return false;
             const cd = new Date(t.createdTime);
             return cd.getMonth() === d.getMonth() && cd.getFullYear() === d.getFullYear();
-          }).length);
-          closedSeries.push(deptPrioFiltered.filter(t => {
+          });
+          const clsItems = deptPrioFiltered.filter(t => {
             if (!isTicketClosed(t) || !t.closedTime) return false;
             const cd = new Date(t.closedTime);
             return cd.getMonth() === d.getMonth() && cd.getFullYear() === d.getFullYear();
-          }).length);
+          });
+          receivedSeries.push(recItems.length);
+          closedSeries.push(clsItems.length);
+          trendBuckets.push({ label: lbl, received: recItems, closed: clsItems });
         }
       }
+      analyticsDatasets.trendBuckets = trendBuckets;
 
       const trendCtx = document.getElementById('trendChart').getContext('2d');
       const gradBlue = trendCtx.createLinearGradient(0, 0, 0, 260);
@@ -465,12 +601,24 @@
       drawChart('trend', 'trendChart', 'line', {
         labels: tLabels,
         datasets: [
-          { label: 'Tickets Received', data: receivedSeries, borderColor: '#0A84FF', backgroundColor: gradBlue, fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5 },
-          { label: 'Tickets Closed', data: closedSeries, borderColor: '#34C759', backgroundColor: gradGreen, fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5 }
+          { label: 'Tickets Received', data: receivedSeries, borderColor: '#0A84FF', backgroundColor: gradBlue, fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6 },
+          { label: 'Tickets Closed', data: closedSeries, borderColor: '#34C759', backgroundColor: gradGreen, fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6 }
         ]
       }, {
         responsive: true, maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
+        onClick: (evt, elements) => {
+          if (!elements || elements.length === 0) return;
+          const idx = elements[0].index;
+          const dsIdx = elements[0].datasetIndex;
+          const bucket = analyticsDatasets.trendBuckets[idx];
+          if (!bucket) return;
+          if (dsIdx === 1) {
+            openAnalyticsDrilldown(`Tickets Closed — ${bucket.label}`, bucket.closed);
+          } else {
+            openAnalyticsDrilldown(`Tickets Received — ${bucket.label}`, bucket.received);
+          }
+        },
         plugins: { legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } } },
         scales: {
           x: { grid: { display: false }, border: { display: false } },
@@ -481,7 +629,7 @@
       // 4. CHART 2: TOP MODULES BY TICKET VOLUME
       const modCounts = {};
       windowTickets.forEach(t => {
-        const m = (t.module && t.module.trim() !== '' && t.module !== 'N/A' && t.module !== 'General') ? t.module.trim() : 'Unspecified';
+        const m = normalizeModuleLabel(t);
         modCounts[m] = (modCounts[m] || 0) + 1;
       });
       const topModules = Object.entries(modCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -498,6 +646,12 @@
       }, {
         indexAxis: 'y',
         responsive: true, maintainAspectRatio: false,
+        onClick: (evt, elements) => {
+          if (!elements || elements.length === 0) return;
+          const modLabel = topModules[elements[0].index][0];
+          const matched = analyticsDatasets.windowTickets.filter(t => normalizeModuleLabel(t) === modLabel);
+          openAnalyticsDrilldown(`Module: ${modLabel}`, matched);
+        },
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { color: gridColor }, border: { display: false }, beginAtZero: true },
@@ -508,7 +662,7 @@
       // 5. CHART 3: TICKETS BY CLASSIFICATION
       const classCounts = {};
       windowTickets.forEach(t => {
-        const c = (t.classification && t.classification.trim() !== '' && t.classification !== 'N/A') ? t.classification.trim() : 'Unclassified';
+        const c = normalizeClassLabel(t);
         classCounts[c] = (classCounts[c] || 0) + 1;
       });
       const sortedClass = Object.entries(classCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -529,6 +683,12 @@
         }]
       }, {
         responsive: true, maintainAspectRatio: false, cutout: '68%',
+        onClick: (evt, elements) => {
+          if (!elements || elements.length === 0) return;
+          const clsLabel = sortedClass[elements[0].index][0];
+          const matched = analyticsDatasets.windowTickets.filter(t => normalizeClassLabel(t) === clsLabel);
+          openAnalyticsDrilldown(`Classification: ${clsLabel}`, matched);
+        },
         plugins: {
           legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { size: 11 } } }
         }
@@ -537,7 +697,7 @@
       // 6. CHART 4: TOP 10 ACCOUNTS (Strictly Top 10)
       const acctCounts = {};
       windowTickets.forEach(t => {
-        const c = (t.clientName && t.clientName.trim() !== '' && t.clientName !== 'Unknown') ? t.clientName.trim() : 'Unknown Client';
+        const c = normalizeAccountLabel(t);
         acctCounts[c] = (acctCounts[c] || 0) + 1;
       });
       const top10Accounts = Object.entries(acctCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -553,6 +713,12 @@
         }]
       }, {
         responsive: true, maintainAspectRatio: false,
+        onClick: (evt, elements) => {
+          if (!elements || elements.length === 0) return;
+          const acctLabel = top10Accounts[elements[0].index][0];
+          const matched = analyticsDatasets.windowTickets.filter(t => normalizeAccountLabel(t) === acctLabel);
+          openAnalyticsDrilldown(`Account: ${acctLabel}`, matched);
+        },
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { display: false }, border: { display: false } },
@@ -560,8 +726,8 @@
         }
       });
 
-      // 7. Store Critical & Urgent 7D list (sorted newest first) and render bottom table
-      cachedCritList = crit7dAll.sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
+      // 7. Store Critical & Urgent 7D list and render bottom table
+      cachedCritList = crit7dList.sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
       renderCritical7dTable();
     }
 
@@ -579,7 +745,7 @@
       });
 
       const totalMatching = list.length;
-      const cappedList = list.slice(0, 10); // Keep section limit to 10 tickets with scrollable body
+      const cappedList = list.slice(0, 10);
 
       const counterEl = document.getElementById('critTableCounter');
       if (counterEl) {
@@ -627,6 +793,127 @@
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    // ==========================================
+    // IN-PAGE DRILL-DOWN MODAL (FILTERS + EXPORT)
+    // ==========================================
+    function openKpiDrilldown(datasetKey, title) {
+      openAnalyticsDrilldown(title, analyticsDatasets[datasetKey] || []);
+    }
+
+    function openAnalyticsDrilldown(title, ticketsList) {
+      const sorted = [...ticketsList].sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
+      drilldownState.title = title;
+      drilldownState.baseTickets = sorted;
+      drilldownState.filteredTickets = sorted;
+
+      document.getElementById('drilldownTitle').innerText = title;
+      document.getElementById('drilldownSubtitle').innerText = `${sorted.length} total tickets in this slice • Filter or export to CSV below`;
+      document.getElementById('ddSearchInput').value = '';
+
+      const stSet = new Set();
+      const prSet = new Set();
+      const agSet = new Set();
+      sorted.forEach(t => {
+        stSet.add(t.status || '-');
+        prSet.add(t.priority || 'None');
+        agSet.add(t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned');
+      });
+
+      const fillSel = (id, allLabel, set) => {
+        const el = document.getElementById(id);
+        el.innerHTML = `<option value="All">${allLabel}</option>`;
+        Array.from(set).sort().forEach(v => { el.innerHTML += `<option value="${v}">${v}</option>`; });
+      };
+      fillSel('ddStatusFilter', 'All Statuses', stSet);
+      fillSel('ddPrioFilter', 'All Priorities', prSet);
+      fillSel('ddAssigneeFilter', 'All Assignees', agSet);
+
+      applyDrilldownFilters();
+      document.getElementById('analyticsDrilldownModal').style.display = 'flex';
+    }
+
+    function closeAnalyticsDrilldown() {
+      document.getElementById('analyticsDrilldownModal').style.display = 'none';
+    }
+
+    function resetDrilldownFilters() {
+      document.getElementById('ddSearchInput').value = '';
+      document.getElementById('ddStatusFilter').value = 'All';
+      document.getElementById('ddPrioFilter').value = 'All';
+      document.getElementById('ddAssigneeFilter').value = 'All';
+      applyDrilldownFilters();
+    }
+
+    function applyDrilldownFilters() {
+      const q = (document.getElementById('ddSearchInput').value || '').toLowerCase().trim();
+      const st = document.getElementById('ddStatusFilter').value;
+      const pr = document.getElementById('ddPrioFilter').value;
+      const ag = document.getElementById('ddAssigneeFilter').value;
+
+      const filtered = drilldownState.baseTickets.filter(t => {
+        const tNum = String(t.ticketNumber || '').toLowerCase();
+        const subj = (t.subject || '').toLowerCase();
+        const cl = (t.clientName || '').toLowerCase();
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+
+        const matchQ = !q || tNum.includes(q) || subj.includes(q) || cl.includes(q);
+        const matchSt = st === 'All' || (t.status || '-') === st;
+        const matchPr = pr === 'All' || (t.priority || 'None') === pr;
+        const matchAg = ag === 'All' || asn === ag;
+        return matchQ && matchSt && matchPr && matchAg;
+      });
+
+      drilldownState.filteredTickets = filtered;
+      document.getElementById('ddCountBadge').innerText = filtered.length;
+
+      const tbody = document.getElementById('drilldownTableBody');
+      tbody.innerHTML = '';
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:var(--text-muted);">No tickets match current drill-down filters.</td></tr>`;
+        return;
+      }
+
+      filtered.forEach(t => {
+        const p = t.priority || '-';
+        const pl = p.toLowerCase();
+        let bg = '#94a3b8'; let tc = '#fff';
+        if (pl.includes('low')) { bg = '#34C759'; tc = '#1d1d1f'; }
+        else if (pl.includes('medium')) { bg = '#FFCC00'; tc = '#1d1d1f'; }
+        else if (pl.includes('high')) { bg = '#FF9500'; }
+        else if (pl.includes('urgent') || pl.includes('critical')) { bg = '#FF3B30'; }
+        const prioHtml = p !== '-' ? `<span class="priority-badge" style="background-color:${bg};color:${tc}">${p}</span>` : '-';
+
+        const deptStr = t.department ? t.department.name : 'General';
+        const modStr = normalizeModuleLabel(t);
+        const clsStr = normalizeClassLabel(t);
+        const asnStr = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const cDate = t.createdTime ? tableDateFmt.format(new Date(t.createdTime)) : '-';
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber}</a></td>
+          <td><strong>${t.clientName || 'Unknown'}</strong></td>
+          <td style="max-width:260px;">${t.subject || '-'}</td>
+          <td><span class="dept-badge">${deptStr}</span></td>
+          <td style="font-size:0.82rem; color:var(--text-muted);">${modStr}</td>
+          <td style="font-size:0.82rem;">${clsStr}</td>
+          <td>${prioHtml}</td>
+          <td>${t.status || '-'}</td>
+          <td>${asnStr}</td>
+          <td style="white-space:nowrap; font-size:0.82rem;">${cDate}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function exportDrilldownToCSV() {
+      const rows = drilldownState.filteredTickets || [];
+      if (rows.length === 0) { alert('No tickets to export.'); return; }
+      const cols = ['col_id', 'col_client', 'col_subject', 'col_dept', 'col_module', 'col_classification', 'col_priority', 'col_status', 'col_assignee', 'col_created'];
+      const safeName = drilldownState.title.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      unifiedExportCSV(`${safeName}_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`, rows, cols);
     }
 
     function drawChart(refName, canvasId, type, data, options) {
