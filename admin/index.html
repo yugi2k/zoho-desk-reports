@@ -1,1 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Desk Portal | Admin Console</title>
+  <link rel="icon" href="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client?onload=renderGoogleButton" async defer></script>
+  <link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+  <!-- SECURE APP WRAPPER -->
+  <div id="view-secure-app" class="page-view">
+    <div id="appHeader"></div>
 
+    <!-- PIN-PROTECTED ADMIN CONSOLE CONTENT -->
+    <div id="adminProtectedContent" style="display:none;">
+      <div id="view-admin" class="app-subview">
+
+        <!-- 1. DEVELOPMENT TEAM MAPPING CARD -->
+        <div class="section-title animate-in delay-1">Admin Configuration: Development Team Mapping</div>
+        <div class="glass-panel animate-in delay-1" style="padding: 24px; margin-bottom: 30px; position: relative; z-index: 50;">
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">
+            Map assignees to roles. This controls the Developer/Tester/Other filters on Development reports and syncs to Google Drive (<code>DeskPortal_Admin_Config.json</code>) for the whole team.
+            <span id="roleSaveStatus" style="margin-left: 12px; color: #34C759; font-weight: 600; display: none;"></span>
+          </p>
+
+          <div style="display: flex; gap: 20px; margin-top: 18px; flex-wrap: wrap;">
+
+            <!-- DEVELOPERS MULTI-SELECT -->
+            <div style="flex: 1; min-width: 280px; position: relative;" id="adminDevContainer">
+              <label style="display:block; font-size: 0.8rem; font-weight: 600; color: var(--accent); margin-bottom: 8px;">DEVELOPERS</label>
+              <div class="tag-input-container" id="devTagContainer" onclick="document.getElementById('devAgentSelectBtn').click()">
+                <input type="text" class="tag-input" placeholder="Click to select..." readonly>
+              </div>
+              <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
+                <div class="select-btn filter-input" id="devAgentSelectBtn" onclick="toggleDropdown('adminDevDropdown')" style="display:none;"></div>
+                <div class="tag-dropdown" id="adminDevDropdown"></div>
+              </div>
+            </div>
+
+            <!-- TESTERS (QA) MULTI-SELECT -->
+            <div style="flex: 1; min-width: 280px; position: relative;" id="adminQaContainer">
+              <label style="display:block; font-size: 0.8rem; font-weight: 600; color: #34C759; margin-bottom: 8px;">TESTERS (QA)</label>
+              <div class="tag-input-container" id="qaTagContainer" onclick="document.getElementById('qaAgentSelectBtn').click()">
+                <input type="text" class="tag-input" placeholder="Click to select..." readonly>
+              </div>
+              <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
+                <div class="select-btn filter-input" id="qaAgentSelectBtn" onclick="toggleDropdown('adminQaDropdown')" style="display:none;"></div>
+                <div class="tag-dropdown" id="adminQaDropdown"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 2. ISSUE RESOLVED TIMES TABLE -->
+        <div class="section-title animate-in delay-2">Admin Configuration: Issue Resolved Times</div>
+        <div class="table-container glass-panel animate-in delay-2">
+          <table>
+            <thead>
+              <tr>
+                <th>Ticket #</th>
+                <th>Subject</th>
+                <th>Priority / Status</th>
+                <th>Manually Edit: Issue Resolved Time</th>
+              </tr>
+            </thead>
+            <tbody id="adminTableBody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div> <!-- END SECURE APP WRAPPER -->
+
+  <div id="appFooter"></div>
+
+  <script>window.PAGE_ID = 'admin';</script>
+  <script src="../shared.js"></script>
+  <script>
+    // Ensure header displays Admin Console once the universal shell mounts
+    document.addEventListener('DOMContentLoaded', () => {
+      const titleEl = document.getElementById('headerTitleText');
+      if (titleEl) titleEl.textContent = 'Admin Console';
+    });
+
+    /**
+     * Gate access behind the server-side Admin PIN modal unless already unlocked in sessionStorage.
+     */
+    window.onPageBoot = function() {
+      const titleEl = document.getElementById('headerTitleText');
+      if (titleEl) titleEl.textContent = 'Admin Console';
+
+      if (sessionStorage.getItem('desk_admin_pin')) {
+        document.getElementById('adminProtectedContent').style.display = 'block';
+      } else {
+        showPinModal('admin-page');
+      }
+    };
+
+    /**
+     * Show protected content and render Admin UI once global Zoho tickets & Drive config are ready.
+     */
+    window.onGlobalDataReady = function() {
+      if (sessionStorage.getItem('desk_admin_pin')) {
+        document.getElementById('adminProtectedContent').style.display = 'block';
+        renderAdminView();
+      }
+    };
+
+    /**
+     * Render assigned role tags inside the Developers or Testers (QA) tag container.
+     */
+    function renderRoleTags(roleType) {
+      const roles = getSharedDevRoles();
+      const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const list = roleType === 'dev' ? (roles.dev || []) : (roles.qa || []);
+      const input = container.querySelector('.tag-input');
+
+      container.querySelectorAll('.tag').forEach(el => el.remove());
+
+      list.forEach(name => {
+        const tag = document.createElement('div');
+        tag.className = 'tag';
+
+        const removeSpan = document.createElement('span');
+        removeSpan.className = 'remove-tag';
+        removeSpan.textContent = '×';
+        removeSpan.onclick = (event) => removeRoleTag(roleType, name, event);
+
+        tag.appendChild(document.createTextNode(name + ' '));
+        tag.appendChild(removeSpan);
+        container.insertBefore(tag, input);
+      });
+    }
+
+    /**
+     * Remove an assignee from a role, persist to Google Drive, and re-render.
+     */
+    function removeRoleTag(roleType, nameToRemove, event) {
+      if (event) event.stopPropagation();
+      const roles = getSharedDevRoles();
+      const updatedRoles = {
+        dev: [...(roles.dev || [])],
+        qa: [...(roles.qa || [])]
+      };
+      updatedRoles[roleType] = updatedRoles[roleType].filter(n => n !== nameToRemove);
+
+      const updatedCfg = {
+        devRoles: updatedRoles,
+        customResolvedTimes: { ...getSharedResolvedTimes() }
+      };
+
+      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
+      renderRoleTags(roleType);
+      renderAdminView();
+    }
+
+    /**
+     * Add an assignee to a role if not already assigned, persist to Google Drive, and re-render.
+     */
+    function addRoleTag(roleType, nameToAdd) {
+      const roles = getSharedDevRoles();
+      const updatedRoles = {
+        dev: [...(roles.dev || [])],
+        qa: [...(roles.qa || [])]
+      };
+      if (updatedRoles.dev.includes(nameToAdd) || updatedRoles.qa.includes(nameToAdd)) return;
+
+      updatedRoles[roleType].push(nameToAdd);
+
+      const updatedCfg = {
+        devRoles: updatedRoles,
+        customResolvedTimes: { ...getSharedResolvedTimes() }
+      };
+
+      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
+      renderRoleTags(roleType);
+      renderAdminView();
+      document.querySelectorAll('.tag-dropdown').forEach(el => el.classList.remove('active'));
+    }
+
+    /**
+     * Save manual Issue Resolved Time for a Critical ticket to Google Drive.
+     */
+    function saveResolvedTime(ticketId, val) {
+      const updatedResolved = { ...getSharedResolvedTimes() };
+      updatedResolved[ticketId] = val;
+
+      const updatedCfg = {
+        devRoles: { ...getSharedDevRoles() },
+        customResolvedTimes: updatedResolved
+      };
+
+      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
+    }
+
+    /**
+     * Populate both role dropdowns, render current tags, and build the Critical tickets table (since Jan 1, 2026).
+     */
+    function renderAdminView() {
+      const allAgents = new Set();
+      (window.allGlobalTickets || []).forEach(t => {
+        if (t.assignee && t.assignee.fullName) {
+          allAgents.add(t.assignee.fullName);
+        }
+      });
+
+      const roles = getSharedDevRoles();
+      const devDropdown = document.getElementById('adminDevDropdown');
+      const qaDropdown = document.getElementById('adminQaDropdown');
+
+      if (devDropdown && qaDropdown) {
+        devDropdown.innerHTML = '';
+        qaDropdown.innerHTML = '';
+
+        Array.from(allAgents).sort().forEach(agent => {
+          const isSelectedDev = (roles.dev || []).includes(agent);
+          const isSelectedQa = (roles.qa || []).includes(agent);
+          const isTaken = isSelectedDev || isSelectedQa;
+
+          const devItem = document.createElement('div');
+          devItem.className = isTaken ? 'disabled' : '';
+          devItem.textContent = agent + (isSelectedDev ? ' ✓' : '');
+          if (!isTaken) devItem.onclick = () => addRoleTag('dev', agent);
+          devDropdown.appendChild(devItem);
+
+          const qaItem = document.createElement('div');
+          qaItem.className = isTaken ? 'disabled' : '';
+          qaItem.textContent = agent + (isSelectedQa ? ' ✓' : '');
+          if (!isTaken) qaItem.onclick = () => addRoleTag('qa', agent);
+          qaDropdown.appendChild(qaItem);
+        });
+      }
+
+      renderRoleTags('dev');
+      renderRoleTags('qa');
+
+      const jan1 = new Date('2026-01-01T00:00:00');
+      const customResolvedTimes = getSharedResolvedTimes();
+      const criticalTickets = (window.allGlobalTickets || []).filter(t => {
+        const createdDate = new Date(t.createdTime);
+        if (createdDate < jan1) return false;
+        const pr = (t.priority || '').toLowerCase();
+        const su = (t.subject || '').toLowerCase();
+        return pr === 'critical' || su.includes('critical');
+      });
+
+      const tb = document.getElementById('adminTableBody');
+      if (!tb) return;
+      tb.innerHTML = '';
+
+      if (criticalTickets.length === 0) {
+        tb.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:40px; color:var(--text-muted);">No critical tickets found since Jan 1, 2026.</td></tr>`;
+        return;
+      }
+
+      criticalTickets.forEach(t => {
+        const val = customResolvedTimes[t.id] || '';
+        const tr = document.createElement('tr');
+
+        const tdNum = document.createElement('td');
+        tdNum.innerHTML = `<strong>#${t.ticketNumber}</strong>`;
+
+        const tdSubj = document.createElement('td');
+        tdSubj.textContent = t.subject || '-';
+
+        const tdMeta = document.createElement('td');
+        tdMeta.textContent = `${t.priority || '-'} / ${t.status || '-'}`;
+
+        const tdInput = document.createElement('td');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'filter-input';
+        input.placeholder = 'e.g. Aug 15, 2026 10:30 AM';
+        input.value = val;
+        input.style.width = '100%';
+        input.style.maxWidth = '300px';
+        input.onchange = () => saveResolvedTime(t.id, input.value);
+        tdInput.appendChild(input);
+
+        tr.appendChild(tdNum);
+        tr.appendChild(tdSubj);
+        tr.appendChild(tdMeta);
+        tr.appendChild(tdInput);
+        tb.appendChild(tr);
+      });
+    }
+  </script>
+</body>
+</html>
