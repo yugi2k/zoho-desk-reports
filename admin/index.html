@@ -28,26 +28,24 @@
 
           <div style="display: flex; gap: 20px; margin-top: 18px; flex-wrap: wrap;">
 
-            <!-- DEVELOPERS MULTI-SELECT -->
-            <div style="flex: 1; min-width: 280px; position: relative;" id="adminDevContainer">
+            <!-- DEVELOPERS SELECTOR -->
+            <div style="flex: 1; min-width: 300px; position: relative;" id="adminDevContainer">
               <label style="display:block; font-size: 0.8rem; font-weight: 600; color: var(--accent); margin-bottom: 8px;">DEVELOPERS</label>
-              <div class="tag-input-container" id="devTagContainer" onclick="document.getElementById('devAgentSelectBtn').click()">
-                <input type="text" class="tag-input" placeholder="Click to select..." readonly>
+              <div class="tag-input-container" id="devTagContainer" onclick="document.getElementById('devSearchInput').focus()">
+                <input type="text" id="devSearchInput" class="tag-input" placeholder="Type to search or select..." autocomplete="off" onfocus="openRoleDropdown('dev')" oninput="filterRoleDropdown('dev')">
               </div>
               <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
-                <div class="select-btn filter-input" id="devAgentSelectBtn" onclick="toggleDropdown('adminDevDropdown')" style="display:none;"></div>
                 <div class="tag-dropdown" id="adminDevDropdown"></div>
               </div>
             </div>
 
-            <!-- TESTERS (QA) MULTI-SELECT -->
-            <div style="flex: 1; min-width: 280px; position: relative;" id="adminQaContainer">
+            <!-- TESTERS SELECTOR -->
+            <div style="flex: 1; min-width: 300px; position: relative;" id="adminQaContainer">
               <label style="display:block; font-size: 0.8rem; font-weight: 600; color: #34C759; margin-bottom: 8px;">TESTERS (QA)</label>
-              <div class="tag-input-container" id="qaTagContainer" onclick="document.getElementById('qaAgentSelectBtn').click()">
-                <input type="text" class="tag-input" placeholder="Click to select..." readonly>
+              <div class="tag-input-container" id="qaTagContainer" onclick="document.getElementById('qaSearchInput').focus()">
+                <input type="text" id="qaSearchInput" class="tag-input" placeholder="Type to search or select..." autocomplete="off" onfocus="openRoleDropdown('qa')" oninput="filterRoleDropdown('qa')">
               </div>
               <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
-                <div class="select-btn filter-input" id="qaAgentSelectBtn" onclick="toggleDropdown('adminQaDropdown')" style="display:none;"></div>
                 <div class="tag-dropdown" id="adminQaDropdown"></div>
               </div>
             </div>
@@ -162,9 +160,39 @@
     }
 
     /**
-     * Add an assignee to a role if not already assigned, persist to Google Drive, and re-render.
+     * Open the selected role dropdown and close the other one.
      */
-    function addRoleTag(roleType, nameToAdd) {
+    function openRoleDropdown(roleType) {
+      const dropId = roleType === 'dev' ? 'adminDevDropdown' : 'adminQaDropdown';
+      const otherId = roleType === 'dev' ? 'adminQaDropdown' : 'adminDevDropdown';
+      document.getElementById(otherId).classList.remove('active');
+      document.getElementById(dropId).classList.add('active');
+      filterRoleDropdown(roleType);
+    }
+
+    /**
+     * Filter role dropdown items where first name, last name, or any word starts with the search query.
+     */
+    function filterRoleDropdown(roleType) {
+      const inputId = roleType === 'dev' ? 'devSearchInput' : 'qaSearchInput';
+      const dropId = roleType === 'dev' ? 'adminDevDropdown' : 'adminQaDropdown';
+      const query = (document.getElementById(inputId).value || '').toLowerCase().trim();
+
+      const items = document.querySelectorAll(`#${dropId} > div`);
+      items.forEach(div => {
+        const rawName = (div.dataset.name || '').toLowerCase();
+        // Match if full name, first name, or any word (last name) starts with query
+        const nameParts = rawName.split(/\s+/);
+        const matches = !query || nameParts.some(part => part.startsWith(query));
+        div.style.display = matches ? '' : 'none';
+      });
+    }
+
+    /**
+     * Add an assignee to a role if not already assigned and persist to Google Drive.
+     */
+    function addRoleTag(roleType, nameToAdd, event) {
+      if (event) event.stopPropagation();
       const roles = getSharedDevRoles();
       const updatedRoles = {
         dev: [...(roles.dev || [])],
@@ -173,16 +201,11 @@
       if (updatedRoles.dev.includes(nameToAdd) || updatedRoles.qa.includes(nameToAdd)) return;
 
       updatedRoles[roleType].push(nameToAdd);
-
       const updatedCfg = {
         devRoles: updatedRoles,
         customResolvedTimes: { ...getSharedResolvedTimes() }
       };
-
       persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
-      renderRoleTags(roleType);
-      renderAdminView();
-      document.querySelectorAll('.tag-dropdown').forEach(el => el.classList.remove('active'));
     }
 
     /**
@@ -203,7 +226,7 @@
     /**
      * Populate both role dropdowns, render current tags, and build the Critical tickets table (since Jan 1, 2026).
      */
-    function renderAdminView() {
+    function renderAdminView(keepOpenRole = null) {
       const allAgents = new Set();
       (window.allGlobalTickets || []).forEach(t => {
         if (t.assignee && t.assignee.fullName) {
@@ -225,17 +248,40 @@
           const isTaken = isSelectedDev || isSelectedQa;
 
           const devItem = document.createElement('div');
+          devItem.dataset.name = agent;
           devItem.className = isTaken ? 'disabled' : '';
           devItem.textContent = agent + (isSelectedDev ? ' ✓' : '');
-          if (!isTaken) devItem.onclick = () => addRoleTag('dev', agent);
+          if (!isTaken) {
+            devItem.onclick = (e) => {
+              e.stopPropagation();
+              addRoleTag('dev', agent);
+              renderAdminView('dev');
+              const inp = document.getElementById('devSearchInput');
+              if (inp) { inp.value = ''; inp.focus(); }
+              filterRoleDropdown('dev');
+            };
+          }
           devDropdown.appendChild(devItem);
 
           const qaItem = document.createElement('div');
+          qaItem.dataset.name = agent;
           qaItem.className = isTaken ? 'disabled' : '';
           qaItem.textContent = agent + (isSelectedQa ? ' ✓' : '');
-          if (!isTaken) qaItem.onclick = () => addRoleTag('qa', agent);
+          if (!isTaken) {
+            qaItem.onclick = (e) => {
+              e.stopPropagation();
+              addRoleTag('qa', agent);
+              renderAdminView('qa');
+              const inp = document.getElementById('qaSearchInput');
+              if (inp) { inp.value = ''; inp.focus(); }
+              filterRoleDropdown('qa');
+            };
+          }
           qaDropdown.appendChild(qaItem);
         });
+
+        if (keepOpenRole === 'dev') devDropdown.classList.add('active');
+        if (keepOpenRole === 'qa') qaDropdown.classList.add('active');
       }
 
       renderRoleTags('dev');
