@@ -72,6 +72,7 @@ function getRouteUrl(pageKey) {
   if (pageKey === 'analytics') return base + 'analytics';
   if (pageKey === 'executive') return base + 'executive';
   if (pageKey === 'critical') return base + 'critical';
+  if (pageKey === 'admin') return base + 'admin';
   return base;
 }
 
@@ -153,7 +154,8 @@ function injectUniversalShell() {
     portal: 'Support Portal',
     analytics: 'Analytics & Trends',
     executive: 'Executive Reports',
-    critical: 'Critical Reports'
+    critical: 'Critical Reports',
+    admin: 'Admin Console'
   };
   const initialTitle = defaultTitles[page] || 'Support Portal';
 
@@ -740,6 +742,7 @@ function showPinModal(action) {
   if (action === 'ai-search') { title = 'AI Deep Search'; desc = 'Enter PIN to access Gemini AI'; }
   else if (action === 'admin') { title = 'Admin Console'; desc = 'Enter PIN to access Admin configuration'; }
   else if (action === 'executive' || action === 'executive-page') { title = 'Executive Reports'; desc = 'Enter PIN to access secured Executive dashboard'; }
+  else if (action === 'admin' || action === 'admin-page') { title = 'Admin Console'; desc = 'Enter PIN to access Admin configuration'; }
 
   document.getElementById('pinModalTitle').innerText = title;
   document.getElementById('pinModalDesc').innerText = desc;
@@ -753,6 +756,9 @@ function closePinModal() {
   document.getElementById('pinModal').style.display = 'none';
   pendingAction = null;
   if (wasExecPageGate && !sessionStorage.getItem('desk_exec_token')) {
+    window.location.href = getRouteUrl('portal');
+  }
+  if (wasAdminPageGate && !sessionStorage.getItem('desk_admin_pin')) {
     window.location.href = getRouteUrl('portal');
   }
 }
@@ -796,8 +802,11 @@ function bindSharedListeners() {
             if (typeof navigateTo === 'function') navigateTo('ai-search');
             else goToSubViewOnPortal('ai-search');
           } else if (currentAction === 'admin') {
-            if (typeof navigateTo === 'function') navigateTo('admin');
-            else goToSubViewOnPortal('admin');
+            window.location.href = getRouteUrl('admin');
+          } else if (currentAction === 'admin-page') {
+            const content = document.getElementById('adminProtectedContent');
+            if (content) content.style.display = 'block';
+            if (typeof renderAdminView === 'function') renderAdminView();            
           } else if (currentAction === 'executive') {
             sessionStorage.setItem('desk_exec_token', 'verified_' + Date.now());
             window.location.href = getRouteUrl('executive');
