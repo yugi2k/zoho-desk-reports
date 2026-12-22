@@ -298,60 +298,8 @@
     
 
     <!-- 6. ADMIN RESOLUTION TIME ENTRY VIEW -->
-    <div id="view-admin" class="app-subview" style="display:none;">
-      
-      <div class="section-title animate-in delay-1">Admin Configuration: Development Team Mapping</div>
-      <div class="glass-panel animate-in delay-1" style="padding: 20px; margin-bottom: 30px; position: relative; z-index: 50;">
-         <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">Map assignees to roles. Synced to Google Drive for the whole team. <span id="roleSaveStatus" style="margin-left: 12px; color: #34C759; font-weight: 600; display: none;"></span></p>
-         
-         <div style="display: flex; gap: 20px; margin-top: 15px; flex-wrap: wrap;">
-            
-            <!-- DEVELOPERS SELECTOR -->
-            <div style="flex: 1; min-width: 300px; position: relative;" id="adminDevContainer">
-               <label style="display:block; font-size: 0.8rem; font-weight: 600; color: var(--accent); margin-bottom: 8px;">DEVELOPERS</label>
-               <div class="tag-input-container" id="devTagContainer" onclick="document.getElementById('devAgentSelectBtn').click()">
-                  <input type="text" class="tag-input" placeholder="Click to select..." readonly>
-               </div>
-               
-               <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
-                 <div class="select-btn filter-input" id="devAgentSelectBtn" onclick="toggleDropdown('adminDevDropdown')" style="display:none;"></div>
-                 <div class="tag-dropdown" id="adminDevDropdown"></div>
-               </div>
-            </div>
-
-            <!-- TESTERS SELECTOR -->
-            <div style="flex: 1; min-width: 300px; position: relative;" id="adminQaContainer">
-               <label style="display:block; font-size: 0.8rem; font-weight: 600; color: #34C759; margin-bottom: 8px;">TESTERS (QA)</label>
-               <div class="tag-input-container" id="qaTagContainer" onclick="document.getElementById('qaAgentSelectBtn').click()">
-                  <input type="text" class="tag-input" placeholder="Click to select..." readonly>
-               </div>
-               
-               <div class="custom-select" style="width: 100%; position: absolute; bottom: 0;">
-                 <div class="select-btn filter-input" id="qaAgentSelectBtn" onclick="toggleDropdown('adminQaDropdown')" style="display:none;"></div>
-                 <div class="tag-dropdown" id="adminQaDropdown"></div>
-               </div>
-            </div>
-            
-         </div>
-      </div>
-
-      <div class="section-title animate-in delay-1">Admin Configuration: Issue Resolved Times</div>
-      <div class="table-container glass-panel animate-in delay-1">
-        <table>
-          <thead>
-            <tr>
-              <th>Ticket #</th>
-              <th>Subject</th>
-              <th>Priority / Status</th>
-              <th>Manually Edit: Issue Resolved Time</th>
-            </tr>
-          </thead>
-          <tbody id="adminTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-
+    <!-- Moved to separate page -->
+    
     <!-- 7. AI SEARCH VIEW -->
     <div id="view-ai-search" class="app-subview" style="display:none; text-align: center; padding-top: 50px;">
        <h2 class="animate-in" style="font-size: 2.2rem; margin-bottom: 40px; font-weight: 700; letter-spacing: -0.02em;">Tell me what you’re looking for</h2>
@@ -689,6 +637,10 @@
     });
 
     function navigateTo(viewName, filterType = null, filterValue = null, skipHistory = false) {
+      if (viewName === 'admin') {
+        window.location.href = getRouteUrl('admin');
+        return;
+      }
       if (viewName === 'critical') {
         window.location.href = getRouteUrl('critical');
         return;
@@ -727,7 +679,6 @@
       if (viewName === 'reports') { titleEl.textContent = 'Reports Dashboard'; initReportsView(); }
       if (viewName === 'agents') { titleEl.textContent = 'Support Agents'; showAgentsList(); }
       if (viewName === 'tickets') { initTicketsView(filterType, filterValue); }
-      if (viewName === 'admin') { titleEl.textContent = 'Admin Console'; renderAdminView(); }
       if (viewName === 'ai-search') { titleEl.textContent = 'AI Search'; document.getElementById('aiSearchInput').focus(); }
       if (viewName === 'anomaly') { titleEl.textContent = 'Anomaly Engine'; initAnomalyView(); }
       if (viewName === 'sla') { titleEl.textContent = 'Support SLA Monitor'; initSlaView(); }
@@ -744,10 +695,10 @@
 
     window.onPageBoot = function() {
       let initialView = window.location.hash.replace('#', '');
-      if (!['reports', 'agents', 'tickets', 'admin', 'ai-search', 'anomaly', 'sla'].includes(initialView)) {
+      if (!['reports', 'agents', 'tickets', 'ai-search', 'anomaly', 'sla'].includes(initialView)) {
         initialView = sessionStorage.getItem('sandbox_current_view') || 'dashboard';
       }
-      if (!['dashboard', 'reports', 'agents', 'tickets', 'admin', 'ai-search', 'anomaly', 'sla'].includes(initialView)) {
+      if (!['dashboard', 'reports', 'agents', 'tickets', 'ai-search', 'anomaly', 'sla'].includes(initialView)) {
         initialView = 'dashboard';
       }
       navigateTo(initialView, null, null, true);
@@ -763,7 +714,6 @@
       else if (currentView === 'reports') initReportsView();
       else if (currentView === 'agents') showAgentsList();
       else if (currentView === 'tickets') initTicketsView(state.tickets.filterType, state.tickets.filterValue);
-      else if (currentView === 'admin') renderAdminView();
       else if (currentView === 'anomaly') initAnomalyView();
       else if (currentView === 'sla') initSlaView();
     };
@@ -1252,117 +1202,6 @@
 
     function exportTicketsToCSV() {
       unifiedExportCSV(`Tickets_Export_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`, state.tickets.currentFiltered, state.tickets.selectedCols);
-    }
-
-
-    // Shared Drive-Synced Admin Dev Roles & Resolved Times
-    function renderRoleTags(roleType) {
-      const roles = getSharedDevRoles();
-      const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
-      const container = document.getElementById(containerId);
-      const list = roleType === 'dev' ? (roles.dev || []) : (roles.qa || []);
-      
-      const input = container.querySelector('.tag-input');
-      container.querySelectorAll('.tag').forEach(el => el.remove());
-      
-      list.forEach(name => {
-        const tag = document.createElement('div');
-        tag.className = 'tag';
-        tag.innerHTML = `${name} <span class="remove-tag" onclick="removeRoleTag('${roleType}', '${name}', event)">×</span>`;
-        container.insertBefore(tag, input);
-      });
-    }
-    
-    function removeRoleTag(roleType, nameToRemove, event) {
-      event.stopPropagation();
-      const roles = getSharedDevRoles();
-      const updatedRoles = {
-        dev: [...(roles.dev || [])],
-        qa: [...(roles.qa || [])]
-      };
-      updatedRoles[roleType] = updatedRoles[roleType].filter(n => n !== nameToRemove);
-      const updatedCfg = {
-        devRoles: updatedRoles,
-        customResolvedTimes: { ...getSharedResolvedTimes() }
-      };
-      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
-      renderRoleTags(roleType);
-      renderAdminView();
-    }
-    
-    function addRoleTag(roleType, nameToAdd) {
-      const roles = getSharedDevRoles();
-      const updatedRoles = {
-        dev: [...(roles.dev || [])],
-        qa: [...(roles.qa || [])]
-      };
-      if (updatedRoles.dev.includes(nameToAdd) || updatedRoles.qa.includes(nameToAdd)) return;
-      
-      updatedRoles[roleType].push(nameToAdd);
-      const updatedCfg = {
-        devRoles: updatedRoles,
-        customResolvedTimes: { ...getSharedResolvedTimes() }
-      };
-      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
-      renderRoleTags(roleType);
-      renderAdminView();
-      document.querySelectorAll('.tag-dropdown').forEach(el => el.classList.remove('active'));
-    }
-
-    function saveResolvedTime(ticketId, val) {
-      const updatedResolved = { ...getSharedResolvedTimes() };
-      updatedResolved[ticketId] = val;
-      const updatedCfg = {
-        devRoles: { ...getSharedDevRoles() },
-        customResolvedTimes: updatedResolved
-      };
-      persistSharedAdminConfig(updatedCfg, 'roleSaveStatus');
-    }
-
-    function renderAdminView() {
-      const allAgents = new Set();
-      window.allGlobalTickets.forEach(t => {
-        if (t.assignee && t.assignee.fullName) allAgents.add(t.assignee.fullName);
-      });
-      
-      const roles = getSharedDevRoles();
-      const devDropdown = document.getElementById('adminDevDropdown');
-      const qaDropdown = document.getElementById('adminQaDropdown');
-      
-      devDropdown.innerHTML = '';
-      qaDropdown.innerHTML = '';
-      
-      Array.from(allAgents).sort().forEach(agent => {
-        const isSelectedDev = (roles.dev || []).includes(agent);
-        const isSelectedQa = (roles.qa || []).includes(agent);
-        const isTaken = isSelectedDev || isSelectedQa;
-        
-        devDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('dev', '${agent}')"`}>${agent} ${isSelectedDev ? '✓' : ''}</div>`;
-        qaDropdown.innerHTML += `<div class="${isTaken ? 'disabled' : ''}" ${isTaken ? '' : `onclick="addRoleTag('qa', '${agent}')"`}>${agent} ${isSelectedQa ? '✓' : ''}</div>`;
-      });
-      
-      renderRoleTags('dev');
-      renderRoleTags('qa');
-
-      const jan1 = new Date('2026-01-01T00:00:00');
-      let customResolvedTimes = getSharedResolvedTimes();
-      let cData = window.allGlobalTickets.filter(t => {
-        const cD = new Date(t.createdTime);
-        if (cD < jan1) return false;
-        const pr = (t.priority || '').toLowerCase();
-        const su = (t.subject || '').toLowerCase();
-        return pr === 'critical' || su.includes('critical');
-      });
-      const tb = document.getElementById('adminTableBody'); tb.innerHTML = '';
-      if(cData.length === 0) { tb.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:40px;">No critical tickets found since Jan 1, 2026.</td></tr>`; return; }
-      
-      cData.forEach(t => {
-        const val = customResolvedTimes[t.id] || '';
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td><strong>#${t.ticketNumber}</strong></td><td>${t.subject}</td><td>${t.priority || '-'} / ${t.status || '-'}</td>
-          <td><input type="text" class="filter-input" placeholder="e.g. Aug 15, 2026 10:30 AM" value="${val}" onchange="saveResolvedTime('${t.id}', this.value)" style="width:100%; max-width:300px;"></td>`;
-        tb.appendChild(tr);
-      });
     }
 
 
