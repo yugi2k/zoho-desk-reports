@@ -133,6 +133,26 @@ function openAdminPage() {
 // ==========================================
 // SHARED ADMIN CONFIG HELPERS (Drive-Synced)
 // ==========================================
+
+function getSharedAdminConfig() {
+  if (window.sharedAdminConfig && typeof window.sharedAdminConfig === 'object') {
+    return {
+      devRoles: window.sharedAdminConfig.devRoles || { dev: [], qa: [] },
+      customResolvedTimes: window.sharedAdminConfig.customResolvedTimes || {},
+      roles: window.sharedAdminConfig.roles || {},
+      users: (window.sharedAdminConfig.users && !Array.isArray(window.sharedAdminConfig.users))
+        ? window.sharedAdminConfig.users
+        : {}
+    };
+  }
+  return {
+    devRoles: JSON.parse(localStorage.getItem('sandbox_dev_roles') || '{"dev":[], "qa":[]}'),
+    customResolvedTimes: JSON.parse(localStorage.getItem('sandbox_custom_resolved_times') || '{}'),
+    roles: {},
+    users: {}
+  };
+}
+
 function getSharedDevRoles() {
   if (window.sharedAdminConfig && window.sharedAdminConfig.devRoles) {
     return window.sharedAdminConfig.devRoles;
