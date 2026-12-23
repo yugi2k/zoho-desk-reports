@@ -730,6 +730,7 @@ async function fetchGlobalData(forceLive = false) {
       }
       lastUpdateMs = parseInt(cacheTimestamp);
     } else {
+      const fetchUrl = forceLive ? `${PROXY_URL}?refresh=true&pin=${encodeURIComponent(pin)}` : PROXY_URL;
       const response = await fetch(PROXY_URL, { method: 'GET', credentials: 'omit' });
       const rawText = await response.text();
 
@@ -858,6 +859,14 @@ document.addEventListener('keydown', (e) => {
   const ae = localStorage.getItem('sandbox_auth_expiry');
   const isAuthed = ae && Date.now() < parseInt(ae);
   if (!isAuthed) return;
+
+  if (e.altKey && (e.key === 'r' || e.key === 'R')) {
+  e.preventDefault();
+  const pin = prompt('Enter Admin PIN to force live sync:');
+  if (pin && pin.trim()) {
+    fetchGlobalData(true, pin.trim());
+  }
+}
 
   if (e.altKey && (e.key === 'c' || e.key === 'C')) {
     e.preventDefault();
