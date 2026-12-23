@@ -300,267 +300,55 @@
   <script>
     const RBAC_PAGES = ['portal', 'analytics', 'executive', 'critical', 'admin'];
     const DEFAULT_ROLES = {
-      basic: { label: 'Basic', pages: { portal: true, analytics: false, executive: false, critical: false, admin: false } },
-      analyst: { label: 'Analyst', pages: { portal: true, analytics: true, executive: false, critical: true, admin: false } },
-      executive: { label: 'Executive', pages: { portal: true, analytics: true, executive: true, critical: true, admin: false } },
-      admin: { label: 'Admin', pages: { portal: true, analytics: true, executive: true, critical: true, admin: true } }
+      basic: { label: 'Basic', pages: ['portal'] },
+      analyst: { label: 'Analyst', pages: ['portal', 'analytics', 'critical'] },
+      executive: { label: 'Executive', pages: ['portal', 'analytics', 'executive', 'critical'] },
+      admin: { label: 'Admin', pages: ['portal', 'analytics', 'executive', 'critical', 'admin'] }
     };
 
-    // Safe fallbacks if shared.js has not yet been updated with RBAC helpers
     function getSafeAdminConfig() {
-      if (typeof getSharedAdminConfig === 'function') {
-        const cfg = getSharedAdminConfig() || {};
-        return {
-          devRoles: cfg.devRoles || { dev: [], qa: [] },
-          customResolvedTimes: cfg.customResolvedTimes || {},
-          users: Array.isArray(cfg.users) ? cfg.users : [],
-          roles: (cfg.roles && typeof cfg.roles === 'object' && Object.keys(cfg.roles).length)
-            ? cfg.roles
-            : JSON.parse(JSON.stringify(DEFAULT_ROLES))
-        };
-      }
+      const cfg = (typeof getSharedAdminConfig === 'function' ? getSharedAdminConfig() : {}) || {};
       return {
-        devRoles: (typeof getSharedDevRoles === 'function' ? getSharedDevRoles() : { dev: [], qa: [] }),
-        customResolvedTimes: (typeof getSharedResolvedTimes === 'function' ? getSharedResolvedTimes() : {}),
-        users: [],
-        roles: JSON.parse(JSON.stringify(DEFAULT_ROLES))
+        devRoles: cfg.devRoles || { dev: [], qa: [] },
+        customResolvedTimes: cfg.customResolvedTimes || {},
+        users: (cfg.users && typeof cfg.users === 'object' && !Array.isArray(cfg.users)) ? cfg.users : {},
+        roles: (cfg.roles && typeof cfg.roles === 'object' && Object.keys(cfg.roles).length)
+          ? cfg.roles
+          : JSON.parse(JSON.stringify(DEFAULT_ROLES))
       };
     }
 
-    function safePersistConfig(updatedCfg, statusId) {
-      if (typeof persistSharedAdminConfig === 'function') {
-        persistSharedAdminConfig(updatedCfg, statusId);
-      } else {
-        const el = document.getElementById(statusId);
-        if (el) {
-          el.textContent = 'Saved locally';
-          el.style.display = 'inline';
-          setTimeout(() => { el.style.display = 'none'; }, 2000);
-        }
-      }
-    }
-
-    function isSuperAdminEmail(email) {
-      const normalized = String(email || '').toLowerCase().trim();
-      if (!normalized) return false;
-      const prefix = normalized.split('@')[0];
-      return prefix === 'yugesh.kurakula' || normalized.startsWith('yugesh.kurakula@');
-    }
-
-    function hasAdminAccess() {
-      return typeof window.currentUserHasAccess === 'function'
-        ? window.currentUserHasAccess('admin')
-        : true;
-    }
-
-    function applyAdminAccessGate() {
-      const protectedEl = document.getElementById('adminProtectedContent');
-      const unauthEl = document.getElementById('adminUnauthorized');
-      if (hasAdminAccess()) {
-        if (protectedEl) protectedEl.style.display = 'block';
-        if (unauthEl) unauthEl.style.display = 'none';
-        return true;
-      } else {
-        if (protectedEl) protectedEl.style.display = 'none';
-        if (unauthEl) unauthEl.style.display = 'block';
-        return false;
-      }
-    }
-
-    // Ensure header displays Admin Console once the universal shell mounts
-    document.addEventListener('DOMContentLoaded', () => {
-      const titleEl = document.getElementById('headerTitleText');
-      if (titleEl) titleEl.textContent = 'Admin Console';
-    });
-
-    /**
-     * Boot hook: gate access purely by Role (no PIN modal).
-     */
-    window.onPageBoot = function() {
-      const titleEl = document.getElementById('headerTitleText');
-      if (titleEl) titleEl.textContent = 'Admin Console';
-      if (applyAdminAccessGate()) {
-        renderAdminView();
-      }
-    };
-
-    /**
-     * Show protected content and render all tabs once global Zoho tickets & Drive config are ready.
-     */
-    window.onGlobalDataReady = function() {
-      if (applyAdminAccessGate()) {
-        renderAdminView();
-      }
-    };
-
-    /**
-     * Switch active tab in the horizontal pill bar.
-     */
-    function switchAdminTab(tabKey) {
-      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === tabKey);
-      });
-      document.querySelectorAll('.admin-tab-panel').forEach(panel => {
-        panel.classList.toggle('active', panel.id === `tab-${tabKey}`);
-      });
-    }
-
-    /**
-     * Render assigned role tags inside the Developers or Testers (QA) tag container.
-     */
-    function renderRoleTags(roleType) {
-      const roles = typeof getSharedDevRoles === 'function' ? getSharedDevRoles() : getSafeAdminConfig().devRoles;
-      const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
-      const container = document.getElementById(containerId);
-      if (!container) return;
-
-      const list = roleType === 'dev' ? (roles.dev || []) : (roles.qa || []);
-      const input = container.querySelector('.tag-input');
-
-      container.querySelectorAll('.tag').forEach(el => el.remove());
-
-      list.forEach(name => {
-        const tag = document.createElement('div');
-        tag.className = 'tag';
-
-        const removeSpan = document.createElement('span');
-        removeSpan.className = 'remove-tag';
-        removeSpan.textContent = '×';
-        removeSpan.onclick = (event) => removeRoleTag(roleType, name, event);
-
-        tag.appendChild(document.createTextNode(name + ' '));
-        tag.appendChild(removeSpan);
-        container.insertBefore(tag, input);
-      });
-    }
-
-    /**
-     * Remove an assignee from a Dev/QA role, persist to Google Drive, and re-render.
-     */
-    function removeRoleTag(roleType, nameToRemove, event) {
-      if (event) event.stopPropagation();
-      const cfg = getSafeAdminConfig();
-      const updatedRoles = {
-        dev: [...(cfg.devRoles.dev || [])],
-        qa: [...(cfg.devRoles.qa || [])]
-      };
-      updatedRoles[roleType] = updatedRoles[roleType].filter(n => n !== nameToRemove);
-
-      const updatedCfg = {
-        ...cfg,
-        devRoles: updatedRoles
-      };
-
-      safePersistConfig(updatedCfg, 'roleSaveStatus');
-      renderRoleTags(roleType);
-      renderAdminView();
-    }
-
-    /**
-     * Open the selected Dev/QA dropdown and close the other one.
-     */
-    function openRoleDropdown(roleType) {
-      const dropId = roleType === 'dev' ? 'adminDevDropdown' : 'adminQaDropdown';
-      const otherId = roleType === 'dev' ? 'adminQaDropdown' : 'adminDevDropdown';
-      const otherEl = document.getElementById(otherId);
-      const dropEl = document.getElementById(dropId);
-      if (otherEl) otherEl.classList.remove('active');
-      if (dropEl) dropEl.classList.add('active');
-      filterRoleDropdown(roleType);
-    }
-
-    /**
-     * Filter role dropdown items where first name, last name, or any word starts with the search query.
-     */
-    function filterRoleDropdown(roleType) {
-      const inputId = roleType === 'dev' ? 'devSearchInput' : 'qaSearchInput';
-      const dropId = roleType === 'dev' ? 'adminDevDropdown' : 'adminQaDropdown';
-      const inputEl = document.getElementById(inputId);
-      const query = (inputEl ? inputEl.value : '').toLowerCase().trim();
-
-      const items = document.querySelectorAll(`#${dropId} > div`);
-      items.forEach(div => {
-        const rawName = (div.dataset.name || '').toLowerCase();
-        const nameParts = rawName.split(/\s+/);
-        const matches = !query || nameParts.some(part => part.startsWith(query));
-        div.style.display = matches ? '' : 'none';
-      });
-    }
-
-    /**
-     * Add an assignee to a Dev/QA role if not already assigned and persist to Google Drive.
-     */
-    function addRoleTag(roleType, nameToAdd, event) {
-      if (event) event.stopPropagation();
-      const cfg = getSafeAdminConfig();
-      const updatedRoles = {
-        dev: [...(cfg.devRoles.dev || [])],
-        qa: [...(cfg.devRoles.qa || [])]
-      };
-      if (updatedRoles.dev.includes(nameToAdd) || updatedRoles.qa.includes(nameToAdd)) return;
-
-      updatedRoles[roleType].push(nameToAdd);
-      const updatedCfg = {
-        ...cfg,
-        devRoles: updatedRoles
-      };
-      safePersistConfig(updatedCfg, 'roleSaveStatus');
-    }
-
-    /**
-     * Save manual Issue Resolved Time for a Critical ticket to Google Drive.
-     */
-    function saveResolvedTime(ticketId, val) {
-      const cfg = getSafeAdminConfig();
-      const updatedResolved = { ...(cfg.customResolvedTimes || {}) };
-      updatedResolved[ticketId] = val;
-
-      const updatedCfg = {
-        ...cfg,
-        customResolvedTimes: updatedResolved
-      };
-
-      safePersistConfig(updatedCfg, 'roleSaveStatus');
-    }
-
-    /**
-     * Update a user's assigned role and persist to Google Drive.
-     */
     function updateUserRole(email, newRoleKey) {
       if (isSuperAdminEmail(email)) return;
       const cfg = getSafeAdminConfig();
-      const users = [...cfg.users];
-      const idx = users.findIndex(u => String(u.email || '').toLowerCase() === String(email).toLowerCase());
-      if (idx === -1) return;
+      const key = String(email || '').toLowerCase().trim();
+      if (!cfg.users[key]) return;
 
-      users[idx] = { ...users[idx], role: newRoleKey };
-      const updatedCfg = { ...cfg, users };
+      const updatedUsers = { ...cfg.users, [key]: { ...cfg.users[key], role: newRoleKey } };
+      const updatedCfg = { ...cfg, users: updatedUsers };
       safePersistConfig(updatedCfg, 'userSaveStatus');
       renderUsersTab(updatedCfg);
     }
 
-    /**
-     * Render Tab 3: Users table.
-     */
     function renderUsersTab(cfgOverride = null) {
       const cfg = cfgOverride || getSafeAdminConfig();
       const tb = document.getElementById('adminUsersTableBody');
       if (!tb) return;
       tb.innerHTML = '';
 
-      const users = Array.isArray(cfg.users) ? cfg.users : [];
+      const userList = Object.values(cfg.users || {}).sort((a, b) => (a.email || '').localeCompare(b.email || ''));
       const roles = cfg.roles || DEFAULT_ROLES;
       const roleKeys = Object.keys(roles);
 
-      if (users.length === 0) {
+      if (userList.length === 0) {
         tb.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:32px; color:var(--text-muted);">No user logins recorded yet. Allowlisted users will appear here after signing in.</td></tr>`;
         return;
       }
 
-      users.forEach(u => {
+      userList.forEach(u => {
         const email = u.email || '-';
         const superAdmin = isSuperAdminEmail(email);
-        const currentRole = superAdmin ? 'admin' : (roles[u.role] ? u.role : 'basic');
+        const currentRole = superAdmin ? 'super_admin' : (roles[u.role] ? u.role : 'basic');
 
         const tr = document.createElement('tr');
 
@@ -574,7 +362,7 @@
 
         if (superAdmin) {
           const opt = document.createElement('option');
-          opt.value = 'super-admin';
+          opt.value = 'super_admin';
           opt.textContent = 'Super Admin';
           opt.selected = true;
           select.appendChild(opt);
@@ -593,7 +381,8 @@
 
         const tdLogin = document.createElement('td');
         tdLogin.style.color = 'var(--text-muted)';
-        tdLogin.textContent = u.lastLogin ? new Date(u.lastLogin).toLocaleString() : 'Never';
+        const ts = u.lastSeen || u.lastLogin;
+        tdLogin.textContent = ts ? new Date(ts).toLocaleString() : 'Never';
 
         const tdBadge = document.createElement('td');
         if (superAdmin) {
@@ -613,23 +402,24 @@
       });
     }
 
-    /**
-     * Toggle a single page permission checkbox for a role and persist immediately.
-     */
     function toggleRolePermission(roleKey, pageKey, isChecked) {
       const cfg = getSafeAdminConfig();
       const roles = JSON.parse(JSON.stringify(cfg.roles || DEFAULT_ROLES));
       if (!roles[roleKey]) return;
-      if (!roles[roleKey].pages) roles[roleKey].pages = {};
-      roles[roleKey].pages[pageKey] = !!isChecked;
+
+      const pagesArr = Array.isArray(roles[roleKey].pages) ? [...roles[roleKey].pages] : [];
+      if (isChecked && !pagesArr.includes(pageKey)) {
+        pagesArr.push(pageKey);
+      } else if (!isChecked) {
+        const idx = pagesArr.indexOf(pageKey);
+        if (idx !== -1) pagesArr.splice(idx, 1);
+      }
+      roles[roleKey].pages = pagesArr;
 
       const updatedCfg = { ...cfg, roles };
       safePersistConfig(updatedCfg, 'rbacSaveStatus');
     }
 
-    /**
-     * Create a new custom role from the '+ Add Role' input.
-     */
     function addCustomRole() {
       const input = document.getElementById('newRoleNameInput');
       if (!input) return;
@@ -648,7 +438,7 @@
 
       roles[roleKey] = {
         label: rawLabel,
-        pages: { portal: true, analytics: false, executive: false, critical: false, admin: false }
+        pages: ['portal']
       };
 
       const updatedCfg = { ...cfg, roles };
@@ -658,9 +448,6 @@
       renderUsersTab(updatedCfg);
     }
 
-    /**
-     * Delete a custom role (protected: 'basic' role cannot be deleted).
-     */
     function deleteCustomRole(roleKey) {
       if (roleKey === 'basic') return;
       const cfg = getSafeAdminConfig();
@@ -668,18 +455,19 @@
       if (!roles[roleKey]) return;
 
       delete roles[roleKey];
-      // Reassign any users on the deleted role back to 'basic'
-      const users = (cfg.users || []).map(u => (u.role === roleKey ? { ...u, role: 'basic' } : u));
+      const updatedUsers = { ...cfg.users };
+      Object.keys(updatedUsers).forEach(email => {
+        if (updatedUsers[email].role === roleKey) {
+          updatedUsers[email] = { ...updatedUsers[email], role: 'basic' };
+        }
+      });
 
-      const updatedCfg = { ...cfg, roles, users };
+      const updatedCfg = { ...cfg, roles, users: updatedUsers };
       safePersistConfig(updatedCfg, 'rbacSaveStatus');
       renderRolesTab(updatedCfg);
       renderUsersTab(updatedCfg);
     }
 
-    /**
-     * Render Tab 4: Roles & Permissions matrix table.
-     */
     function renderRolesTab(cfgOverride = null) {
       const cfg = cfgOverride || getSafeAdminConfig();
       const tb = document.getElementById('adminRolesTableBody');
@@ -689,7 +477,7 @@
       const roles = cfg.roles || DEFAULT_ROLES;
       Object.keys(roles).forEach(roleKey => {
         const roleDef = roles[roleKey];
-        const pages = roleDef.pages || {};
+        const pagesArr = Array.isArray(roleDef.pages) ? roleDef.pages : [];
         const tr = document.createElement('tr');
 
         const tdName = document.createElement('td');
@@ -702,7 +490,7 @@
           const cb = document.createElement('input');
           cb.type = 'checkbox';
           cb.className = 'rbac-checkbox';
-          cb.checked = !!pages[pageKey];
+          cb.checked = pagesArr.includes(pageKey);
           cb.onchange = () => toggleRolePermission(roleKey, pageKey, cb.checked);
           td.appendChild(cb);
           tr.appendChild(td);
