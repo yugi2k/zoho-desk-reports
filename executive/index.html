@@ -94,15 +94,13 @@
   <script src="../shared.js"></script>
   <script>
     window.onPageBoot = function() {
-      if (sessionStorage.getItem('desk_exec_token')) {
+      if (typeof window.currentUserHasAccess === 'function' && window.currentUserHasAccess('executive')) {
         document.getElementById('execProtectedContent').style.display = 'block';
-      } else {
-        showPinModal('executive-page');
       }
     };
 
     window.onGlobalDataReady = function() {
-      if (sessionStorage.getItem('desk_exec_token')) {
+      if (typeof window.currentUserHasAccess === 'function' && window.currentUserHasAccess('executive')) {
         document.getElementById('execProtectedContent').style.display = 'block';
         initExecutiveView();
       }
