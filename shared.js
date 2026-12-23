@@ -1,5 +1,5 @@
 // ==========================================
-// SHARED CORE: AUTH, SHELL, DATA CACHE, UTILS
+// SHARED CORE: AUTH, RBAC, SHELL, DATA CACHE, UTILS
 // ==========================================
 document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
 document.addEventListener('keydown', function(e) {
@@ -17,8 +17,8 @@ const REPO_BASE = '/zoho-desk-reports';
 
 window.allGlobalTickets = [];
 window.exactStatsData = null;
-window.sharedAdminConfig = { devRoles: { dev: [], qa: [] }, customResolvedTimes: {} };
-let pendingAction = null;
+window.sharedAdminConfig = { devRoles: { dev: [], qa: [] }, customResolvedTimes: {}, roles: {}, users: {} };
+window.currentUser = null;
 
 const state = {
   reports: { isHistoryMode: false, activePriority: null, historyData: [], departmentFilter: 'All', timeframeFilter: 'All', currentFiltered: [], selectedCols: [] },
@@ -54,6 +54,39 @@ const tableDateFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_Y
 const csvDateFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', year: 'numeric' });
 
 // ==========================================
+// RBAC & CURRENT USER HELPERS
+// ==========================================
+function loadCurrentUserFromStorage() {
+  try {
+    const raw = localStorage.getItem('desk_current_user');
+    window.currentUser = raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    window.currentUser = null;
+  }
+  return window.currentUser;
+}
+
+window.currentUserHasAccess = function(pageKey) {
+  const user = window.currentUser || loadCurrentUserFromStorage();
+  if (!user) return false;
+  if (user.isSuperAdmin) return true;
+  if (Array.isArray(user.allowedPages)) {
+    return user.allowedPages.includes(pageKey);
+  }
+  return pageKey === 'portal';
+};
+
+function enforcePageAccess() {
+  const page = window.PAGE_ID || 'portal';
+  if (page === 'portal') return true;
+  if (!window.currentUserHasAccess(page)) {
+    window.location.href = getRouteUrl('portal');
+    return false;
+  }
+  return true;
+}
+
+// ==========================================
 // DYNAMIC BASE PATH & ROUTE HELPERS
 // ==========================================
 function getBaseUrl() {
@@ -82,10 +115,18 @@ function goToSubViewOnPortal(subView) {
 }
 
 function openExecutivePage() {
-  if (sessionStorage.getItem('desk_exec_token')) {
+  if (window.currentUserHasAccess('executive')) {
     window.location.href = getRouteUrl('executive');
   } else {
-    showPinModal('executive');
+    alert('You do not have access to Executive Reports.');
+  }
+}
+
+function openAdminPage() {
+  if (window.currentUserHasAccess('admin')) {
+    window.location.href = getRouteUrl('admin');
+  } else {
+    alert('You do not have access to the Admin Console.');
   }
 }
 
@@ -119,12 +160,14 @@ async function persistSharedAdminConfig(updatedConfig, statusBadgeId = null) {
     statusEl.style.display = 'inline';
   }
 
-  const adminPin = sessionStorage.getItem('desk_admin_pin') || '';
+  const user = window.currentUser || loadCurrentUserFromStorage();
+  const reqEmail = user ? user.email : '';
+
   try {
     const res = await fetch(PROXY_URL, {
       method: 'POST',
       credentials: 'omit',
-      body: JSON.stringify({ action: 'saveAdminConfig', pin: adminPin, config: updatedConfig })
+      body: JSON.stringify({ action: 'saveAdminConfig', email: reqEmail, config: updatedConfig })
     });
     const result = await res.json();
     if (result.error) throw new Error(result.error);
@@ -160,22 +203,6 @@ function injectUniversalShell() {
   const initialTitle = defaultTitles[page] || 'Support Portal';
 
   const shellTop = `
-  <!-- UNIVERSAL PIN MODAL -->
-  <div id="pinModal" class="modal-overlay">
-    <div class="modal-content animate-in">
-      <div style="width: 56px; height: 56px; background: rgba(10, 132, 255, 0.1); border: 1px solid rgba(10, 132, 255, 0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto; box-shadow: 0 0 20px rgba(10, 132, 255, 0.2);">
-        <svg width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-      </div>
-      <h3 id="pinModalTitle">Admin Access</h3>
-      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 25px;" id="pinModalDesc">Enter security PIN</p>
-      <input type="password" id="pinInput" class="pin-input" placeholder="•••••" maxlength="8" autocomplete="off">
-      <div style="display: flex; gap: 15px; justify-content: center;">
-        <button class="btn-action btn-clear" id="cancelPinBtn" onclick="closePinModal()">Cancel</button>
-        <button class="btn-action btn-export" id="submitPinBtn" style="background-color: var(--accent);">Authenticate</button>
-      </div>
-    </div>
-  </div>
-
   <!-- STATS HISTORY MODAL (Alt + C) -->
   <div id="statsModal" class="modal-overlay">
     <div class="modal-content animate-in" style="max-width: 100%; width: 95vw;">
@@ -245,7 +272,6 @@ function injectUniversalShell() {
     const portalHomeUrl = getRouteUrl('portal');
     const analyticsUrl = getRouteUrl('analytics');
 
-    // Only show contextual drill-down back buttons inside the main portal sub-views (no redundant back button on sub-pages)
     const backButtonsHtml = page === 'portal'
       ? `
         <button class="btn-back" id="globalBackBtn" style="display:none;" onclick="navigateTo('dashboard')">← Dashboard</button>
@@ -266,11 +292,24 @@ function injectUniversalShell() {
       ? `<button class="icon-btn nav-link" onclick="navigateTo('agents')" data-tooltip="Support Agents">`
       : `<button class="icon-btn nav-link" onclick="goToSubViewOnPortal('agents')" data-tooltip="Support Agents">`;
 
-    const adminBtn = `<button class="icon-btn nav-link ${page === 'admin' ? 'active-nav' : ''}" onclick="showPinModal('admin')" data-tooltip="Admin Console">
-      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-      </button>`;
+    const analyticsNav = window.currentUserHasAccess('analytics')
+      ? `<a class="icon-btn nav-link ${page === 'analytics' ? 'active-nav' : ''}" href="${analyticsUrl}" data-tooltip="Analytics & Trends">
+          <svg fill="none" stroke="#38bdf8" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
+        </a>`
+      : '';
 
-    // Decluttered 8-icon navigation bar (Critical Reports is accessible directly inside Reports & via /critical)
+    const execNav = window.currentUserHasAccess('executive')
+      ? `<button class="icon-btn nav-link ${page === 'executive' ? 'active-nav' : ''}" onclick="openExecutivePage()" data-tooltip="Executive Reports">
+          <svg fill="none" stroke="#34C759" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        </button>`
+      : '';
+
+    const adminNav = window.currentUserHasAccess('admin')
+      ? `<button class="icon-btn nav-link ${page === 'admin' ? 'active-nav' : ''}" onclick="openAdminPage()" data-tooltip="Admin Console">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        </button>`
+      : '';
+
     headerMount.outerHTML = `
     <div class="header-container animate-in">
       <div class="title-group">
@@ -285,16 +324,12 @@ function injectUniversalShell() {
         </div>
       </div>
 
-      <div class="header-actions">
+      <div class="header-actions" id="headerActionsBar">
         <a class="icon-btn nav-link ${page === 'portal' ? 'active-nav' : ''}" href="${portalHomeUrl}" data-tooltip="Support Portal">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
         </a>
-        <a class="icon-btn nav-link ${page === 'analytics' ? 'active-nav' : ''}" href="${analyticsUrl}" data-tooltip="Analytics & Trends">
-          <svg fill="none" stroke="#38bdf8" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
-        </a>
-        <button class="icon-btn nav-link ${page === 'executive' ? 'active-nav' : ''}" onclick="openExecutivePage()" data-tooltip="Executive Reports">
-          <svg fill="none" stroke="#34C759" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-        </button>
+        ${analyticsNav}
+        ${execNav}
         ${anomalyBtn}
           <svg fill="none" stroke="#FF3B30" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
         </button>
@@ -304,7 +339,7 @@ function injectUniversalShell() {
         ${agentsBtn}
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
         </button>
-        ${adminBtn}
+        ${adminNav}
         <button class="icon-btn theme-toggle" onclick="toggleTheme()" data-tooltip="Toggle Theme">
           <span id="themeIcon">☀️</span>
         </button>
@@ -503,7 +538,8 @@ function toggleTheme() {
 
 function checkSession() {
   const authExpiry = localStorage.getItem('sandbox_auth_expiry');
-  if (authExpiry && Date.now() < parseInt(authExpiry)) {
+  loadCurrentUserFromStorage();
+  if (authExpiry && Date.now() < parseInt(authExpiry) && window.currentUser) {
     loadSecureApp();
   } else {
     showLoginScreen();
@@ -512,6 +548,8 @@ function checkSession() {
 
 function showLoginScreen() {
   localStorage.removeItem('sandbox_auth_expiry');
+  localStorage.removeItem('desk_current_user');
+  window.currentUser = null;
   sessionStorage.removeItem('sandbox_current_view');
   document.getElementById('view-secure-app').classList.remove('active');
   document.getElementById('view-login').classList.add('active');
@@ -519,13 +557,12 @@ function showLoginScreen() {
 
 function logout() {
   localStorage.removeItem('sandbox_auth_expiry');
+  localStorage.removeItem('desk_current_user');
   localStorage.removeItem('sandbox_zoho_tickets_cache' + CACHE_VER);
   localStorage.removeItem('sandbox_zoho_data_timestamp' + CACHE_VER);
   localStorage.removeItem('sandbox_zoho_exact_stats' + CACHE_VER);
   localStorage.removeItem('sandbox_admin_config_cache' + CACHE_VER);
   sessionStorage.removeItem('sandbox_current_view');
-  sessionStorage.removeItem('desk_exec_token');
-  sessionStorage.removeItem('desk_admin_pin');
   window.location.href = getRouteUrl('portal');
 }
 
@@ -548,14 +585,21 @@ async function handleGoogleLogin(response) {
     let jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
     const payload = JSON.parse(jsonPayload);
 
-    // Server-side allowlist check via Apps Script (no hardcoded email list exposed in frontend)
     const res = await fetch(PROXY_URL, {
       method: 'POST',
       credentials: 'omit',
-      body: JSON.stringify({ action: 'verifyGoogleEmail', email: payload.email })
+      body: JSON.stringify({ action: 'verifyGoogleEmail', email: payload.email, name: payload.name || '' })
     });
     const result = await res.json();
     if (result.success) {
+      if (result.currentUser) {
+        window.currentUser = result.currentUser;
+        localStorage.setItem('desk_current_user', JSON.stringify(result.currentUser));
+      }
+      if (result.adminConfig) {
+        window.sharedAdminConfig = result.adminConfig;
+        localStorage.setItem('sandbox_admin_config_cache' + CACHE_VER, JSON.stringify(result.adminConfig));
+      }
       loadSecureApp();
     } else {
       errEl.textContent = result.error || 'Access restricted. Email not on the approved list.';
@@ -615,6 +659,10 @@ async function verifyOTP() {
       btn.disabled = false;
       return;
     }
+    // Store minimal currentUser fallback if OTP flow doesn't return one
+    const userObj = result.currentUser || { email: pendingEmail, name: pendingEmail.split('@')[0], isSuperAdmin: false, role: 'basic', allowedPages: ['portal'] };
+    window.currentUser = userObj;
+    localStorage.setItem('desk_current_user', JSON.stringify(userObj));
     loadSecureApp();
   } catch (err) {
     btn.textContent = "Login securely";
@@ -624,6 +672,8 @@ async function verifyOTP() {
 
 function loadSecureApp() {
   localStorage.setItem('sandbox_auth_expiry', Date.now() + (48 * 60 * 60 * 1000));
+  if (!enforcePageAccess()) return;
+
   document.getElementById('view-login').classList.remove('active');
   document.getElementById('view-secure-app').classList.add('active');
 
@@ -636,7 +686,7 @@ function loadSecureApp() {
 // ==========================================
 // SHARED DATA FETCH & 15-MIN LOCAL CACHE
 // ==========================================
-async function fetchGlobalData(forceLive = false, pin = '') {
+async function fetchGlobalData(forceLive = false) {
   const lastUpdatedEl = document.getElementById('lastUpdatedText');
   if (forceLive && lastUpdatedEl) lastUpdatedEl.textContent = "⏱️ Forcing live sync...";
 
@@ -660,8 +710,7 @@ async function fetchGlobalData(forceLive = false, pin = '') {
       }
       lastUpdateMs = parseInt(cacheTimestamp);
     } else {
-      const fetchUrl = forceLive ? `${PROXY_URL}?refresh=true&pin=${encodeURIComponent(pin)}` : PROXY_URL;
-      const response = await fetch(fetchUrl, { method: 'GET', credentials: 'omit' });
+      const response = await fetch(PROXY_URL, { method: 'GET', credentials: 'omit' });
       const rawText = await response.text();
 
       let result;
@@ -736,109 +785,6 @@ async function fetchGlobalData(forceLive = false, pin = '') {
   }
 }
 
-// ==========================================
-// SERVER-SIDE PIN VERIFICATION (Zero PIN in Frontend)
-// ==========================================
-function showPinModal(action) {
-  pendingAction = action;
-  let title = 'Admin Access';
-  let desc = 'Enter PIN to force live data sync';
-
-  if (action === 'ai-search') { title = 'AI Deep Search'; desc = 'Enter PIN to access Gemini AI'; }
-  else if (action === 'admin') { title = 'Admin Console'; desc = 'Enter PIN to access Admin configuration'; }
-  else if (action === 'executive' || action === 'executive-page') { title = 'Executive Reports'; desc = 'Enter PIN to access secured Executive dashboard'; }
-  else if (action === 'admin' || action === 'admin-page') { title = 'Admin Console'; desc = 'Enter PIN to access Admin configuration'; }
-
-  document.getElementById('pinModalTitle').innerText = title;
-  document.getElementById('pinModalDesc').innerText = desc;
-  document.getElementById('pinModal').style.display = 'flex';
-  document.getElementById('pinInput').value = '';
-  setTimeout(() => document.getElementById('pinInput').focus(), 100);
-}
-
-function closePinModal() {
-  const wasExecPageGate = pendingAction === 'executive-page';
-  document.getElementById('pinModal').style.display = 'none';
-  pendingAction = null;
-  if (wasExecPageGate && !sessionStorage.getItem('desk_exec_token')) {
-    window.location.href = getRouteUrl('portal');
-  }
-  if (wasAdminPageGate && !sessionStorage.getItem('desk_admin_pin')) {
-    window.location.href = getRouteUrl('portal');
-  }
-}
-
-async function verifyPinWithServer(pinValue) {
-  const res = await fetch(PROXY_URL, {
-    method: 'POST',
-    credentials: 'omit',
-    body: JSON.stringify({ action: 'verifyPin', pin: pinValue })
-  });
-  return await res.json();
-}
-
-function bindSharedListeners() {
-  const submitBtn = document.getElementById('submitPinBtn');
-  if (submitBtn) {
-    submitBtn.addEventListener('click', async () => {
-      const p = document.getElementById('pinInput').value.trim();
-      const currentAction = pendingAction;
-      if (!p) return;
-
-      submitBtn.innerText = 'Verifying...';
-      submitBtn.disabled = true;
-
-      try {
-        if (currentAction === 'refresh') {
-          document.getElementById('pinModal').style.display = 'none';
-          pendingAction = null;
-          await fetchGlobalData(true, p);
-        } else {
-          const check = await verifyPinWithServer(p);
-          if (!check.success) {
-            alert(check.error || 'Incorrect PIN.');
-            return;
-          }
-          document.getElementById('pinModal').style.display = 'none';
-          pendingAction = null;
-          sessionStorage.setItem('desk_admin_pin', p);
-
-          if (currentAction === 'ai-search') {
-            if (typeof navigateTo === 'function') navigateTo('ai-search');
-            else goToSubViewOnPortal('ai-search');
-          } else if (currentAction === 'admin') {
-            window.location.href = getRouteUrl('admin');
-          } else if (currentAction === 'admin-page') {
-            const content = document.getElementById('adminProtectedContent');
-            if (content) content.style.display = 'block';
-            if (typeof renderAdminView === 'function') renderAdminView();            
-          } else if (currentAction === 'executive') {
-            sessionStorage.setItem('desk_exec_token', 'verified_' + Date.now());
-            window.location.href = getRouteUrl('executive');
-          } else if (currentAction === 'executive-page') {
-            sessionStorage.setItem('desk_exec_token', 'verified_' + Date.now());
-            const content = document.getElementById('execProtectedContent');
-            if (content) content.style.display = 'block';
-            if (typeof initExecutiveView === 'function') initExecutiveView();
-          }
-        }
-      } catch (err) {
-        alert('Authentication error: ' + err.message);
-      } finally {
-        submitBtn.innerText = 'Authenticate';
-        submitBtn.disabled = false;
-      }
-    });
-  }
-
-  const pinInput = document.getElementById('pinInput');
-  if (pinInput) {
-    pinInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('submitPinBtn').click(); }
-    });
-  }
-}
-
 async function openStatsModal() {
   document.getElementById('statsModal').style.display = 'flex';
   document.getElementById('statsTableBody').innerHTML = '<tr><td colspan="32" style="text-align:center; padding:30px; font-weight:500;">Connecting to Google Drive...</td></tr>';
@@ -893,21 +839,13 @@ document.addEventListener('keydown', (e) => {
   const isAuthed = ae && Date.now() < parseInt(ae);
   if (!isAuthed) return;
 
-  if (e.altKey && (e.key === 'r' || e.key === 'R')) {
-    e.preventDefault();
-    showPinModal('refresh');
-  }
   if (e.altKey && (e.key === 'c' || e.key === 'C')) {
     e.preventDefault();
     openStatsModal();
   }
   if (e.altKey && (e.key === 'a' || e.key === 'A')) {
     e.preventDefault();
-    showPinModal('admin');
-  }
-  if (e.altKey && (e.key === 's' || e.key === 'S')) {
-    e.preventDefault();
-    showPinModal('ai-search');
+    openAdminPage();
   }
   if (e.altKey && (e.key === 'e' || e.key === 'E')) {
     e.preventDefault();
@@ -934,8 +872,8 @@ function toggleDropdown(id) {
 
 // Auto-boot shared shell & session on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
+  loadCurrentUserFromStorage();
   injectUniversalShell();
-  bindSharedListeners();
   initTheme();
   if (typeof window.initPageSpecificPlugins === 'function') {
     window.initPageSpecificPlugins();
