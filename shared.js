@@ -839,6 +839,11 @@ async function fetchGlobalData(forceLive = false, pin = '') {
       localStorage.setItem('sandbox_zoho_data_timestamp' + CACHE_VER, lastUpdateMs.toString());
     }
 
+    if (forceLive) {
+        window.location.reload();
+        return;
+      }
+
     if (lastUpdateMs && lastUpdatedEl) {
       const formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
       lastUpdatedEl.innerHTML = `⏱️ Last updated: ${formatter.format(new Date(lastUpdateMs))} ET`;
