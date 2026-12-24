@@ -10,6 +10,41 @@ document.addEventListener('keydown', function(e) {
   if (e.ctrlKey && (e.key === 'U' || e.key === 'u' || e.keyCode === 85)) { e.preventDefault(); }
 });
 
+// ==========================================
+// SUPER ADMIN IN-APP DEV CONSOLE (Alt + D)
+// ==========================================
+window.__devConsoleLogs = [];
+
+(function initDevConsoleInterceptor() {
+  const pushLog = (level, args) => {
+    const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+    const msg = args.map(a => {
+      if (a instanceof Error) return a.stack || a.message;
+      if (typeof a === 'object') {
+        try { return JSON.stringify(a, null, 2); } catch (e) { return String(a); }
+      }
+      return String(a);
+    }).join(' ');
+    window.__devConsoleLogs.push({ time, level, msg });
+    if (window.__devConsoleLogs.length > 200) window.__devConsoleLogs.shift();
+    if (typeof renderDevConsoleLogs === 'function') renderDevConsoleLogs();
+  };
+
+  const origError = console.error;
+  console.error = function(...args) { pushLog('ERROR', args); origError.apply(console, args); };
+
+  const origWarn = console.warn;
+  console.warn = function(...args) { pushLog('WARN', args); origWarn.apply(console, args); };
+
+  window.addEventListener('error', (e) => {
+    pushLog('UNCAUGHT', [`${e.message} (${e.filename}:${e.lineno}:${e.colno})`, e.error || '']);
+  });
+
+  window.addEventListener('unhandledrejection', (e) => {
+    pushLog('PROMISE', [e.reason || 'Unhandled Promise Rejection']);
+  });
+})();
+
 const PROXY_URL = 'https://script.google.com/macros/s/AKfycbxQM4srD1CF0Zj63_CTwBraMp31MyWC1j9RRHoIe9d_RiVmROrYwI-9dO7NNgfa1fe5/exec';
 const SHEET_ID = '1deeBJssfGAT46PbP7HQTe3wQefj-roBfPboOEATy1Kk';
 const CACHE_VER = '_v13';
@@ -282,6 +317,26 @@ function injectUniversalShell() {
         <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="outline" data-text="signin_with" data-size="large" data-logo_alignment="left"></div>
       </div>
       <p id="loginError" style="color: #FF3B30; margin-top: 20px; font-size: 0.9rem; display: none; font-weight: 500;"></p>
+    </div>
+  </div>
+
+  <!-- SUPER ADMIN DEV CONSOLE MODAL (Alt + D) -->
+  <div id="devConsoleModal" class="modal-overlay" onclick="if(event.target===this) closeDevConsole()">
+    <div class="modal-content animate-in" style="max-width: 900px; width: 95vw; text-align: left; padding: 24px 28px; max-height: 85vh; display: flex; flex-direction: column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--glass-border); padding-bottom:12px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem;">Developer Console <span style="font-size:0.75rem; color:var(--text-muted); font-weight:500;">(Super Admin Only)</span></h3>
+          <p id="devConsoleCount" style="margin:3px 0 0 0; font-size:0.8rem; color:var(--text-muted);">0 logs captured</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn-action" onclick="copyDevConsoleLogs()" style="height:34px; background:var(--accent); font-size:0.8rem;">Copy All</button>
+          <button class="btn-action btn-clear" onclick="clearDevConsoleLogs()" style="height:34px; font-size:0.8rem;">Clear</button>
+          <button class="icon-btn" onclick="closeDevConsole()" title="Close" style="width:34px; height:34px;">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div id="devConsoleBody" style="overflow-y:auto; max-height:60vh; background:rgba(2,6,23,0.85); color:#f8fafc; font-family:monospace; font-size:0.82rem; padding:14px; border-radius:10px; border:1px solid var(--glass-border); white-space:pre-wrap; word-break:break-word;"></div>
     </div>
   </div>`;
 
@@ -855,6 +910,50 @@ function copyStatsRow(btn, dataStr) {
   });
 }
 
+function openDevConsole() {
+  const user = window.currentUser || loadCurrentUserFromStorage();
+  if (!user || !user.isSuperAdmin) return;
+  renderDevConsoleLogs();
+  const modal = document.getElementById('devConsoleModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeDevConsole() {
+  const modal = document.getElementById('devConsoleModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderDevConsoleLogs() {
+  const body = document.getElementById('devConsoleBody');
+  const countEl = document.getElementById('devConsoleCount');
+  const logs = window.__devConsoleLogs || [];
+  if (countEl) countEl.textContent = `${logs.length} ${logs.length === 1 ? 'log' : 'logs'} captured`;
+  if (!body) return;
+  if (logs.length === 0) {
+    body.innerHTML = `<span style="color:#94a3b8;">No errors or warnings captured on this page.</span>`;
+    return;
+  }
+  const colorMap = { ERROR: '#f87171', UNCAUGHT: '#fb7185', PROMISE: '#f472b6', WARN: '#fbbf24' };
+  body.innerHTML = logs.map(l => {
+    const col = colorMap[l.level] || '#e2e8f0';
+    return `<div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.08);"><span style="color:#64748b;">[${l.time}]</span> <strong style="color:${col};">[${l.level}]</strong> ${l.msg.replace(/</g, '&lt;')}</div>`;
+  }).join('');
+}
+
+function clearDevConsoleLogs() {
+  window.__devConsoleLogs = [];
+  renderDevConsoleLogs();
+}
+
+function copyDevConsoleLogs() {
+  const text = (window.__devConsoleLogs || []).map(l => `[${l.time}] [${l.level}] ${l.msg}`).join('\n');
+  navigator.clipboard.writeText(text || 'No logs').then(() => {
+    const countEl = document.getElementById('devConsoleCount');
+    if (countEl) countEl.textContent = 'Copied to clipboard!';
+    setTimeout(renderDevConsoleLogs, 1500);
+  });
+}
+
 document.addEventListener('keydown', (e) => {
   const ae = localStorage.getItem('sandbox_auth_expiry');
   const isAuthed = ae && Date.now() < parseInt(ae);
@@ -879,6 +978,10 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey && (e.key === 'e' || e.key === 'E')) {
     e.preventDefault();
     openExecutivePage();
+  }
+  if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+    e.preventDefault();
+    openDevConsole();
   }
   if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'aiSearchInput') {
     if (typeof runAiSearch === 'function') runAiSearch();
