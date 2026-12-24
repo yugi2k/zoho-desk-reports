@@ -706,7 +706,7 @@ function loadSecureApp() {
 // ==========================================
 // SHARED DATA FETCH & 15-MIN LOCAL CACHE
 // ==========================================
-async function fetchGlobalData(forceLive = false) {
+async function fetchGlobalData(forceLive = false, pin = '') {
   const lastUpdatedEl = document.getElementById('lastUpdatedText');
   if (forceLive && lastUpdatedEl) lastUpdatedEl.textContent = "⏱️ Forcing live sync...";
 
@@ -731,7 +731,7 @@ async function fetchGlobalData(forceLive = false) {
       lastUpdateMs = parseInt(cacheTimestamp);
     } else {
       const fetchUrl = forceLive ? `${PROXY_URL}?refresh=true&pin=${encodeURIComponent(pin)}` : PROXY_URL;
-      const response = await fetch(PROXY_URL, { method: 'GET', credentials: 'omit' });
+      const response = await fetch(fetchUrl, { method: 'GET', credentials: 'omit' });
       const rawText = await response.text();
 
       let result;
