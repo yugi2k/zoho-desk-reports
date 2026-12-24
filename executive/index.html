@@ -65,6 +65,44 @@
     </div>
   </div>
 
+  <!-- TEMP-CLOSED TICKETS MODAL (Development Only) -->
+  <div id="tempClosedModal" class="modal-overlay" onclick="if(event.target===this) document.getElementById('tempClosedModal').style.display='none'">
+    <div class="modal-content animate-in" style="max-width: 1100px; width: 95vw; text-align: left; padding: 28px 32px; max-height: 85vh; display: flex; flex-direction: column;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:15px; border-bottom:1px solid var(--glass-border); padding-bottom:14px; margin-bottom:16px;">
+        <div>
+          <h3 style="margin:0; font-size:1.25rem; font-weight:700;">Development: Temp-Closed Tickets</h3>
+          <p id="tempClosedSubtitle" style="margin:4px 0 0 0; font-size:0.85rem; color:var(--text-muted);"></p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn-action btn-export" onclick="exportTempClosedCSV()" style="height:36px;">Export CSV</button>
+          <button class="icon-btn" onclick="document.getElementById('tempClosedModal').style.display='none'" title="Close">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Count Pills -->
+      <div id="tempClosedCounts" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px;"></div>
+
+      <div style="overflow-y:auto; overflow-x:auto; max-height:55vh; border-radius:12px; border:1px solid var(--glass-border);">
+        <table>
+          <thead style="position:sticky; top:0; z-index:2; background:var(--th-bg);">
+            <tr>
+              <th>Ticket #</th>
+              <th>Subject</th>
+              <th>Client</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assignee</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody id="tempClosedTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- SECURE APP WRAPPER -->
   <div id="view-secure-app" class="page-view">
     <div id="appHeader"></div>
@@ -111,6 +149,7 @@
           </div>
 
           <div class="btn-group">
+            <button class="btn-action" id="btnTempClosed" onclick="openTempClosedModal()" style="background-color: #AF52DE; display: none;">Temp-Closed</button>
             <button class="btn-action" onclick="generateModuleReport()" style="background-color: var(--accent);">Module Wise Report</button>
             <button class="btn-action btn-export" onclick="exportExecutiveToSheet()" id="btnSyncExec">Sync to Google Sheets</button>            
           </div>
@@ -248,6 +287,11 @@
 
       const agentFilterGrp = document.getElementById('execAgentFilterGroup');
       const roleFilterGrp = document.getElementById('execRoleToggleGroup');
+
+      const tempClosedBtn = document.getElementById('btnTempClosed');
+      if (tempClosedBtn) {
+        tempClosedBtn.style.display = (selected === 'Development') ? 'inline-flex' : 'none';
+      }
       
       if (agentFilterGrp && roleFilterGrp) {
         if (selected === 'Development') {
@@ -273,12 +317,17 @@
       }
 
       if (deptFilter === 'Development') {
+        baseData = baseData.filter(t => {
+          const st = (t.status || '').toLowerCase();
+          return !st.includes('temp-closed') && !st.includes('temp closed');
+        });
+
         const agentInputs = document.querySelectorAll('#execAgentDropdown input:checked');
         if (agentInputs && agentInputs.length > 0) {
           const sA = Array.from(agentInputs).map(c=>c.value);
           const labelEl = document.getElementById('execAgentLabel');
           if (labelEl) labelEl.innerText = `${sA.length} Selected`;
-          
+
           baseData = baseData.filter(t => {
             const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
             return sA.includes(asn);
@@ -656,13 +705,13 @@
       state.executive.payloadArray = payload;
 
       document.getElementById('execWidgetsContainer').innerHTML = `
-         <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2">Department Breakdown</th></tr></thead><tbody>${deptHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th>Last 7 Days <span style="font-weight:normal; font-size:0.8rem;">(${dateRangeStr})</span></th><th style="font-size:1.2rem; color:var(--accent);">${last7Created}</th></tr></thead><tbody><tr><td>Active</td><td><strong>${last7Active}</strong></td></tr><tr><td>Closed</td><td><strong>${last7Closed}</strong></td></tr></tbody></table></div></div>
+         <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2">Department Breakdown</th></tr></thead><tbody>${deptHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th>Last 7 Days <span style="font-weight:normal; font-size:0.8rem;">(${dateRangeStr})</span></th><th style="font-size:1.2rem; color:var(--accent);">${clickableCount(last7Created, `Last 7 Days (${dateRangeStr})`, last7CreatedList)}</th></tr></thead><tbody><tr><td>Active</td><td>${clickableCount(last7Active, `Active — Last 7 Days (${dateRangeStr})`, last7ActiveList)}</td></tr><tr><td>Closed</td><td>${clickableCount(last7Closed, `Closed — Last 7 Days (${dateRangeStr})`, last7ClosedList)}</td></tr></tbody></table></div></div>
          <div class="section-title" style="margin-top: 15px;">Last 7 Days Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(${dateRangeStr})</span></div>
          <div class="exec-grid-container"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Module wise tickets reported (Issue/Bug)</th></tr><tr><th>Module</th><th>No. of Tickets</th></tr></thead><tbody>${modHTML}</tbody></table></div><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Critical Tickets</th></tr><tr><th>Tickets</th><th>Resolution Time</th></tr></thead><tbody>${critHTML}</tbody></table></div></div>
          <div class="exec-grid-container" style="margin-top: 25px;"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center; color:var(--text-main);">Top 5 Agents by Active Workload (Recent)</th></tr><tr><th>Agent Name</th><th>Active Tickets</th></tr></thead><tbody>${assigneesHTML}</tbody></table></div><div></div></div>
          <div class="section-title" style="margin-top: 35px;">Active Ticket Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(All Time)</span></div>
          <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Status wise count</th></tr></thead><tbody>${statHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Priority wise count</th></tr></thead><tbody>${priorityHTML}</tbody></table></div></div>
-         <div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th>Last 7 Days <span style="font-weight:normal; font-size:0.8rem;">(${dateRangeStr})</span></th><th style="font-size:1.2rem; color:var(--accent);">${clickableCount(last7Created, `Last 7 Days (${dateRangeStr})`, last7CreatedList)}</th></tr></thead><tbody><tr><td>Active</td><td>${clickableCount(last7Active, `Active — Last 7 Days (${dateRangeStr})`, last7ActiveList)}</td></tr><tr><td>Closed</td><td>${clickableCount(last7Closed, `Closed — Last 7 Days (${dateRangeStr})`, last7ClosedList)}</td></tr></tbody></table></div>
+         <div class="glass-panel exec-table-panel" style="margin-top: 20px;"><table><thead style="background:var(--th-bg);"><tr><th colspan="4" style="text-align:center;">Active Security Tickets</th></tr><tr><th>Ticket #</th><th>Subject</th><th>Age</th><th>Client Name</th></tr></thead><tbody>${secHTML}</tbody></table></div>
       `;
     }
 
@@ -765,8 +814,68 @@
           <thead><tr style="background:#f1f5f9;"><th style="padding:10px 14px; color:#475569;">Module</th><th style="padding:10px 14px; color:#475569;">Active Tickets</th><th style="padding:10px 14px; color:#475569;">Critical / High</th><th style="padding:10px 14px; color:#475569;">Share</th></tr></thead>
           <tbody>${htmlRows || '<tr><td colspan="4" style="text-align:center; padding:20px;">No active tickets</td></tr>'}</tbody>
         </table>`;
-      document.getElementById('').style.display = 'flex';
+      document.getElementById('moduleReportModal').style.display = 'flex';
     }
+
+let currentTempClosedTickets = [];
+
+    function openTempClosedModal() {
+      const devTickets = (window.allGlobalTickets || []).filter(t => {
+        const deptName = t.department ? (t.department.name || t.department) : 'General';
+        if (deptName !== 'Development') return false;
+        const st = (t.status || '').toLowerCase();
+        return st.includes('temp-closed') || st.includes('temp closed');
+      });
+
+      const wipList = devTickets.filter(t => (t.status || '').toLowerCase().includes('wip'));
+      const reviewList = devTickets.filter(t => (t.status || '').toLowerCase().includes('review'));
+
+      currentTempClosedTickets = [...devTickets].sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
+
+      document.getElementById('tempClosedSubtitle').innerText = `${currentTempClosedTickets.length} total Temp-Closed tickets in Development (excluded from main totals)`;
+      document.getElementById('tempClosedCounts').innerHTML = `
+        <div style="padding:10px 16px; border-radius:10px; background:rgba(175,82,222,0.14); border:1px solid rgba(175,82,222,0.35); color:#c084fc; font-weight:700; font-size:0.88rem;">
+          Temp-Closed (WIP): <span style="font-size:1.1rem; margin-left:6px;">${wipList.length}</span>
+        </div>
+        <div style="padding:10px 16px; border-radius:10px; background:rgba(10,132,255,0.14); border:1px solid rgba(10,132,255,0.35); color:var(--accent); font-weight:700; font-size:0.88rem;">
+          Temp Closed (Review): <span style="font-size:1.1rem; margin-left:6px;">${reviewList.length}</span>
+        </div>
+      `;
+
+      const tb = document.getElementById('tempClosedTableBody');
+      tb.innerHTML = '';
+      if (currentTempClosedTickets.length === 0) {
+        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">No Temp-Closed (WIP) or Temp Closed (Review) tickets found in Development.</td></tr>`;
+      } else {
+        currentTempClosedTickets.forEach(t => {
+          const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+          const cDate = t.createdTime ? tableDateFmt.format(new Date(t.createdTime)) : '-';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber}</a></td>
+            <td style="max-width:280px;">${t.subject || '-'}</td>
+            <td>${t.clientName || 'Unknown'}</td>
+            <td>${t.priority || '-'}</td>
+            <td>${t.status || '-'}</td>
+            <td>${asn}</td>
+            <td style="white-space:nowrap;">${cDate}</td>
+          `;
+          tb.appendChild(tr);
+        });
+      }
+
+      document.getElementById('tempClosedModal').style.display = 'flex';
+    }
+
+    function exportTempClosedCSV() {
+      if (!currentTempClosedTickets.length) {
+        alert('No Temp-Closed tickets to export.');
+        return;
+      }
+      const cols = ['col_id', 'col_subject', 'col_client', 'col_priority', 'col_status', 'col_assignee', 'col_created'];
+      unifiedExportCSV(`Development_Temp_Closed_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`, currentTempClosedTickets, cols);
+    }
+    
   </script>
 </body>
 </html>
