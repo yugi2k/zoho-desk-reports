@@ -30,6 +30,13 @@ body.light-mode {
   --scrollbar-thumb: rgba(0, 0, 0, 0.15);
 }
 
+body.light-mode .skeleton,
+body.light-mode .skeleton-card,
+body.light-mode .skeleton-box {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%) !important;
+  background-size: 200% 100% !important;
+}
+
 .glass-panel { 
   background: var(--glass-bg); 
   backdrop-filter: blur(24px) saturate(180%); 
