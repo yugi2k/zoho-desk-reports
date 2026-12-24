@@ -455,9 +455,12 @@
         if (isClosed && closedDate && closedDate >= last7DaysDate) last7Closed++;
 
         if (cDate >= last7DaysDate) {
-          let mName = (t.module && t.module.trim() !== '' && t.module !== 'N/A') ? t.module : 'No Module Selected';
-          if (mName === 'General') mName = 'No Module Selected';
-          moduleCounts[mName] = (moduleCounts[mName] || 0) + 1;
+          const cls = (t.classification || '').toLowerCase();
+          if (cls.includes('issue') || cls.includes('bug')) {
+            let mName = (t.module && t.module.trim() !== '' && t.module !== 'N/A') ? t.module : 'No Module Selected';
+            if (mName === 'General') mName = 'No Module Selected';
+            moduleCounts[mName] = (moduleCounts[mName] || 0) + 1;
+          }
 
           const pr = (t.priority || '').toLowerCase();
           const su = (t.subject || '').toLowerCase();
