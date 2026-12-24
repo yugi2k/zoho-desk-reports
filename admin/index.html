@@ -318,6 +318,157 @@
       };
     }
 
+    function safePersistConfig(updatedCfg, statusId) {
+      if (typeof persistSharedAdminConfig === 'function') {
+        persistSharedAdminConfig(updatedCfg, statusId);
+      } else {
+        const el = document.getElementById(statusId);
+        if (el) {
+          el.textContent = 'Saved locally';
+          el.style.display = 'inline';
+          setTimeout(() => { el.style.display = 'none'; }, 2000);
+        }
+      }
+    }
+
+    function isSuperAdminEmail(email) {
+      const normalized = String(email || '').toLowerCase().trim();
+      if (!normalized) return false;
+      const prefix = normalized.split('@')[0];
+      return prefix === 'yugesh.kurakula' || normalized.startsWith('yugesh.kurakula@');
+    }
+
+    function hasAdminAccess() {
+      return typeof window.currentUserHasAccess === 'function'
+        ? window.currentUserHasAccess('admin')
+        : true;
+    }
+
+    function applyAdminAccessGate() {
+      const protectedEl = document.getElementById('adminProtectedContent');
+      const unauthEl = document.getElementById('adminUnauthorized');
+      if (hasAdminAccess()) {
+        if (protectedEl) protectedEl.style.display = 'block';
+        if (unauthEl) unauthEl.style.display = 'none';
+        return true;
+      } else {
+        if (protectedEl) protectedEl.style.display = 'none';
+        if (unauthEl) unauthEl.style.display = 'block';
+        return false;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const titleEl = document.getElementById('headerTitleText');
+      if (titleEl) titleEl.textContent = 'Admin Console';
+    });
+
+    window.onPageBoot = function() {
+      const titleEl = document.getElementById('headerTitleText');
+      if (titleEl) titleEl.textContent = 'Admin Console';
+      if (applyAdminAccessGate()) {
+        renderAdminView();
+      }
+    };
+
+    window.onGlobalDataReady = function() {
+      if (applyAdminAccessGate()) {
+        renderAdminView();
+      }
+    };
+
+    function switchAdminTab(tabKey) {
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabKey);
+      });
+      document.querySelectorAll('.admin-tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === `tab-${tabKey}`);
+      });
+    }
+
+    function renderRoleTags(roleType) {
+      const roles = typeof getSharedDevRoles === 'function' ? getSharedDevRoles() : getSafeAdminConfig().devRoles;
+      const containerId = roleType === 'dev' ? 'devTagContainer' : 'qaTagContainer';
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const list = roleType === 'dev' ? (roles.dev || []) : (roles.qa || []);
+      const input = container.querySelector('.tag-input');
+
+      container.querySelectorAll('.tag').forEach(el => el.remove());
+
+      list.forEach(name => {
+        const tag = document.createElement('div');
+        tag.className = 'tag';
+
+        const removeSpan = document.createElement('span');
+        removeSpan.className = 'remove-tag';
+        removeSpan.textContent = '×';
+        removeSpan.onclick = (event) => removeRoleTag(roleType, name, event);
+
+        tag.appendChild(document.createTextNode(name + ' '));
+        tag.appendChild(removeSpan);
+        container.insertBefore(tag, input);
+      });
+    }
+
+    function removeRoleTag(roleType, nameToRemove, event) {
+      if (event) event.stopPropagation();
+      const cfg = getSafeAdminConfig();
+      const updatedRoles = {
+        dev: [...(cfg.devRoles.dev || [])],
+        qa: [...(cfg.devRoles.qa || [])]
+      };
+      updatedRoles[roleType] = updatedRoles[roleType].filter(n => n !== nameToRemove);
+
+      safePersistConfig({ ...cfg, devRoles: updatedRoles }, 'roleSaveStatus');
+      renderRoleTags(roleType);
+      renderAdminView();
+    }
+
+    function openRoleDropdown(roleType) {
+      const dropId = roleType === 'dev' ? 'adminDevDropdown' : 'adminQaDropdown';
+      const otherId = roleType === 'dev' ? 'adminQaDropdown' : 'adminDevDropdown';
+      const otherEl = document.getElementById(otherId);
+      const dropEl = document.getElementById(dropId);
+      if (otherEl) otherEl.classList.remove('active');
+      if (dropEl) dropEl.classList.add('active');
+      filterRoleDropdown(roleType);
+    }
+
+    function filterRoleDropdown(roleType) {
+      const inputId = roleType === 'dev' ? 'devSearchInput' : 'qaSearchInput';
+      const dropId = roleType === 'dev' ? 'adminDevDropdown' : 'adminQaDropdown';
+      const inputEl = document.getElementById(inputId);
+      const query = (inputEl ? inputEl.value : '').toLowerCase().trim();
+
+      document.querySelectorAll(`#${dropId} > div`).forEach(div => {
+        const rawName = (div.dataset.name || '').toLowerCase();
+        const matches = !query || rawName.split(/\s+/).some(part => part.startsWith(query));
+        div.style.display = matches ? '' : 'none';
+      });
+    }
+
+    function addRoleTag(roleType, nameToAdd, event) {
+      if (event) event.stopPropagation();
+      const cfg = getSafeAdminConfig();
+      const updatedRoles = {
+        dev: [...(cfg.devRoles.dev || [])],
+        qa: [...(cfg.devRoles.qa || [])]
+      };
+      if (updatedRoles.dev.includes(nameToAdd) || updatedRoles.qa.includes(nameToAdd)) return;
+
+      updatedRoles[roleType].push(nameToAdd);
+      safePersistConfig({ ...cfg, devRoles: updatedRoles }, 'roleSaveStatus');
+    }
+
+    function saveResolvedTime(ticketId, val) {
+      const cfg = getSafeAdminConfig();
+      const updatedResolved = { ...(cfg.customResolvedTimes || {}) };
+      updatedResolved[ticketId] = val;
+      safePersistConfig({ ...cfg, customResolvedTimes: updatedResolved }, 'roleSaveStatus');
+    }
+
     function updateUserRole(email, newRoleKey) {
       if (isSuperAdminEmail(email)) return;
       const cfg = getSafeAdminConfig();
