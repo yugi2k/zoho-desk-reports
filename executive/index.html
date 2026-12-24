@@ -140,6 +140,67 @@
       }
     };
 
+
+    window.execDrilldownMap = {};
+    let currentExecDdTickets = [];
+    let currentExecDdTitle = 'Tickets';
+
+    function registerExecDrilldown(title, tickets) {
+      const key = 'dd_' + Math.random().toString(36).slice(2, 10);
+      window.execDrilldownMap[key] = { title, tickets: tickets || [] };
+      return key;
+    }
+
+    function clickableCount(val, title, tickets) {
+      if (!tickets || tickets.length === 0) return `<strong>${val}</strong>`;
+      const key = registerExecDrilldown(title, tickets);
+      return `<a href="javascript:void(0)" class="ticket-link" onclick="openExecDrilldown('${key}')" style="text-decoration:underline; text-underline-offset:3px;"><strong>${val}</strong></a>`;
+    }
+
+    function openExecDrilldown(key) {
+      const entry = window.execDrilldownMap[key];
+      if (!entry) return;
+      currentExecDdTitle = entry.title;
+      currentExecDdTickets = [...entry.tickets].sort((a, b) => new Date(b.createdTime) - new Date(a.createdTime));
+
+      document.getElementById('execDdTitle').innerText = entry.title;
+      document.getElementById('execDdSubtitle').innerText = `${currentExecDdTickets.length} ${currentExecDdTickets.length === 1 ? 'ticket' : 'tickets'}`;
+
+      const tb = document.getElementById('execDdTableBody');
+      tb.innerHTML = '';
+      if (currentExecDdTickets.length === 0) {
+        tb.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text-muted);">No tickets found.</td></tr>`;
+      } else {
+        currentExecDdTickets.forEach(t => {
+          const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+          const cDate = t.createdTime ? tableDateFmt.format(new Date(t.createdTime)) : '-';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber}</a></td>
+            <td style="max-width:280px;">${t.subject || '-'}</td>
+            <td>${t.clientName || 'Unknown'}</td>
+            <td>${t.priority || '-'}</td>
+            <td>${t.status || '-'}</td>
+            <td>${asn}</td>
+            <td style="white-space:nowrap;">${cDate}</td>
+          `;
+          tb.appendChild(tr);
+        });
+      }
+      document.getElementById('execDrilldownModal').style.display = 'flex';
+    }
+
+    function closeExecDrilldown() {
+      document.getElementById('execDrilldownModal').style.display = 'none';
+    }
+
+    function exportExecDrilldownCSV() {
+      if (!currentExecDdTickets.length) return;
+      const cols = ['col_id', 'col_subject', 'col_client', 'col_priority', 'col_status', 'col_assignee', 'col_created'];
+      const safeName = currentExecDdTitle.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      unifiedExportCSV(`${safeName}.csv`, currentExecDdTickets, cols);
+    }
+
     function setExecRoleFilter(role) {
       state.executive.roleFilter = role;
       document.querySelectorAll('#execRoleToggleGroup .role-btn').forEach(b => b.classList.remove('active'));
@@ -200,6 +261,8 @@
 
       renderExecutiveView();
     }
+
+    window.execDrilldownMap = {};
 
     function renderExecutiveView() {
       const deptFilter = state.executive.currentDept;
@@ -465,67 +528,85 @@
         return;
       }
 
-      let totalActive = 0; let deptCounts = {}; let last7Created = 0, last7Active = 0, last7Closed = 0;
-      let moduleCounts = {}; let statusCounts = {}; let priorityCounts = {}; let last7AssigneeCounts = {};
-      let critTickets = []; let secTickets = [];
-      let customResolvedTimes = getSharedResolvedTimes();
-      
-      baseData.forEach(t => {
-        const isClosed = (t.status || '').toLowerCase().includes('clos') && !(t.status || '').toLowerCase().includes('temp');
-        const dName = t.department ? t.department.name : 'General';
-        const cDate = new Date(t.createdTime);
-        const closedDate = t.closedTime ? new Date(t.closedTime) : null;
-        const stat = t.status || 'Open';
-        
-        if (cDate >= last7DaysDate) {
-          last7Created++;
-          if (!isClosed) {
-            last7Active++;
-            const aName = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
-            last7AssigneeCounts[aName] = (last7AssigneeCounts[aName] || 0) + 1;
-          }
-        }
-        
-        if (isClosed && closedDate && closedDate >= last7DaysDate) last7Closed++;
 
-        if (cDate >= last7DaysDate) {
-          const cls = (t.classification || '').toLowerCase();
-          if (cls.includes('issue') || cls.includes('bug')) {
-            let mName = (t.module && t.module.trim() !== '' && t.module !== 'N/A') ? t.module : 'No Module Selected';
-            if (mName === 'General') mName = 'No Module Selected';
-            moduleCounts[mName] = (moduleCounts[mName] || 0) + 1;
-          }
+      let totalActive = 0; let deptLists = {};
+   let last7CreatedList = [], last7ActiveList = [], last7ClosedList = [];
+   let moduleLists = {}; let statusLists = {}; let priorityLists = {}; let last7AssigneeLists = {};
+   let critTickets = []; let secTickets = [];
+   let customResolvedTimes = getSharedResolvedTimes();
 
-          const pr = (t.priority || '').toLowerCase();
-          const su = (t.subject || '').toLowerCase();
-          if (pr === 'critical' || su.includes('critical')) critTickets.push(t);
-        }
+   baseData.forEach(t => {
+     const isClosed = (t.status || '').toLowerCase().includes('clos') && !(t.status || '').toLowerCase().includes('temp');
+     const dName = t.department ? t.department.name : 'General';
+     const cDate = new Date(t.createdTime);
+     const closedDate = t.closedTime ? new Date(t.closedTime) : null;
+     const stat = t.status || 'Open';
 
-        if (!isClosed) {
-          totalActive++;
-          deptCounts[dName] = (deptCounts[dName] || 0) + 1;
-          if (stat !== 'Closed/Resolved' && stat !== 'Closed/Unresolved') statusCounts[stat] = (statusCounts[stat] || 0) + 1;
-          const prio = t.priority || 'Unassigned';
-          priorityCounts[prio] = (priorityCounts[prio] || 0) + 1;
-          if ((t.module || '').toLowerCase().includes('security')) secTickets.push(t);
-        }
-      });
+     if (cDate >= last7DaysDate) {
+       last7CreatedList.push(t);
+       if (!isClosed) {
+         last7ActiveList.push(t);
+         const aName = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+         if (!last7AssigneeLists[aName]) last7AssigneeLists[aName] = [];
+         last7AssigneeLists[aName].push(t);
+       }
+       const cls = (t.classification || '').toLowerCase();
+       if (cls.includes('issue') || cls.includes('bug')) {
+         let mName = (t.module && t.module.trim() !== '' && t.module !== 'N/A') ? t.module : 'No Module Selected';
+         if (mName === 'General') mName = 'No Module Selected';
+         if (!moduleLists[mName]) moduleLists[mName] = [];
+         moduleLists[mName].push(t);
+       }
 
-      const deptList = Object.entries(deptCounts).sort((a,b)=>b[1]-a[1]);
-      let deptHTML = deptList.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No active tickets</td></tr>` : deptList.map(([d, c]) => `<tr><td>${d}</td><td><strong>${c}</strong></td></tr>`).join('');
-      const topAssigneesArray = Object.entries(last7AssigneeCounts).filter(([name]) => name !== 'Unassigned').sort((a,b)=>b[1]-a[1]).slice(0, 5);
-      let assigneesHTML = topAssigneesArray.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No active assignments in timeframe</td></tr>` : topAssigneesArray.map(a => `<tr><td>${a[0]}</td><td><strong>${a[1]}</strong></td></tr>`).join('');
-      const modArray = Object.entries(moduleCounts).map(([m, c]) => ({ mod: m, count: c })).sort((a,b)=>b.count - a.count).slice(0, 5);
-      let modHTML = modArray.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No module activity</td></tr>` : modArray.map(m => `<tr><td>${m.mod}</td><td><strong>${m.count}</strong></td></tr>`).join('');
-      let critHTML = critTickets.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No critical tickets in timeframe</td></tr>` : critTickets.map(t => `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber || t.id}</a></td><td><strong>${customResolvedTimes[t.id] || '-'}</strong></td></tr>`).join('');
-      const statArr = Object.entries(statusCounts).sort((a,b)=>b[1]-a[1]);
-      let statHTML = statArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No status data</td></tr>` : statArr.map(([k,v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join('');
-      const prioArr = Object.entries(priorityCounts).sort((a,b)=>b[1]-a[1]);
-      let priorityHTML = prioArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No priority data</td></tr>` : prioArr.map(([k,v]) => `<tr><td><strong>${k}</strong></td><td>${v}</td></tr>`).join('');
-      let secHTML = secTickets.length === 0 ? `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No active security tickets</td></tr>` : secTickets.map(t => {
-        const ageDays = Math.floor((new Date() - new Date(t.createdTime)) / (1000 * 60 * 60 * 24));
-        return `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber || t.id}</a></td><td><strong>${t.subject}</strong></td><td><span class="priority-badge" style="background:#ef4444;">${ageDays} days</span></td><td>${t.clientName}</td></tr>`;
-      }).join('');
+       const pr = (t.priority || '').toLowerCase();
+       const su = (t.subject || '').toLowerCase();
+       if (pr === 'critical' || su.includes('critical')) critTickets.push(t);
+     }
+
+     if (isClosed && closedDate && closedDate >= last7DaysDate) last7ClosedList.push(t);
+
+     if (!isClosed) {
+       totalActive++;
+       if (!deptLists[dName]) deptLists[dName] = [];
+       deptLists[dName].push(t);
+       if (stat !== 'Closed/Resolved' && stat !== 'Closed/Unresolved') {
+         if (!statusLists[stat]) statusLists[stat] = [];
+         statusLists[stat].push(t);
+       }
+       const prio = t.priority || 'Unassigned';
+       if (!priorityLists[prio]) priorityLists[prio] = [];
+       priorityLists[prio].push(t);
+       if ((t.module || '').toLowerCase().includes('security')) secTickets.push(t);
+     }
+   });
+
+   const last7Created = last7CreatedList.length;
+   const last7Active = last7ActiveList.length;
+   const last7Closed = last7ClosedList.length;
+
+   const deptList = Object.entries(deptLists).map(([d, arr]) => [d, arr.length, arr]).sort((a,b)=>b[1]-a[1]);
+   let deptHTML = deptList.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No active tickets</td></tr>` : deptList.map(([d, c, arr]) => `<tr><td>${d}</td><td>${clickableCount(c, `Department: ${d}`, arr)}</td></tr>`).join('');
+
+   const topAssigneesArray = Object.entries(last7AssigneeLists).filter(([name]) => name !== 'Unassigned').map(([name, arr]) => [name, arr.length, arr]).sort((a,b)=>b[1]-a[1]).slice(0, 5);
+   let assigneesHTML = topAssigneesArray.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No active assignments in timeframe</td></tr>` : topAssigneesArray.map(([name, c, arr]) => `<tr><td>${name}</td><td>${clickableCount(c, `Agent: ${name} (Last 7 Days)`, arr)}</td></tr>`).join('');
+
+   const modArray = Object.entries(moduleLists).map(([m, arr]) => ({ mod: m, count: arr.length, list: arr })).sort((a,b)=>b.count - a.count).slice(0, 5);
+   let modHTML = modArray.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No module activity</td></tr>` : modArray.map(m => `<tr><td>${m.mod}</td><td>${clickableCount(m.count, `Module: ${m.mod} (Issue/Bug, Last 7D)`, m.list)}</td></tr>`).join('');
+
+   let critHTML = critTickets.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No critical tickets in timeframe</td></tr>` : critTickets.map(t => `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber || t.id}</a></td><td><strong>${customResolvedTimes[t.id] || '-'}</strong></td></tr>`).join('');
+
+   const statArr = Object.entries(statusLists).map(([k, arr]) => [k, arr.length, arr]).sort((a,b)=>b[1]-a[1]);
+   let statHTML = statArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No status data</td></tr>` : statArr.map(([k, v, arr]) => `<tr><td><strong>${k}</strong></td><td>${clickableCount(v, `Status: ${k}`, arr)}</td></tr>`).join('');
+
+   const prioArr = Object.entries(priorityLists).map(([k, arr]) => [k, arr.length, arr]).sort((a,b)=>b[1]-a[1]);
+   let priorityHTML = prioArr.length === 0 ? `<tr><td colspan="2" style="text-align:center; color:var(--text-muted);">No priority data</td></tr>` : prioArr.map(([k, v, arr]) => `<tr><td><strong>${k}</strong></td><td>${clickableCount(v, `Priority: ${k}`, arr)}</td></tr>`).join('');
+
+   let secHTML = secTickets.length === 0 ? `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No active security tickets</td></tr>` : secTickets.map(t => {
+     const ageDays = Math.floor((new Date() - new Date(t.createdTime)) / (1000 * 60 * 60 * 24));
+     return `<tr><td><a href="https://helpdesk.mindmatrix.net/agent/mindmatrixinc/all/tickets/details/${t.id}" target="_blank" class="ticket-link">#${t.ticketNumber || t.id}</a></td><td><strong>${t.subject}</strong></td><td><span class="priority-badge" style="background:#ef4444;">${ageDays} days</span></td><td>${t.clientName}</td></tr>`;
+   }).join('');
+
+
 
       let payload = [];
       payload.push(["Department", deptFilter, "", "", ""]);
@@ -581,7 +662,7 @@
          <div class="exec-grid-container" style="margin-top: 25px;"><div class="glass-panel exec-table-panel"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center; color:var(--text-main);">Top 5 Agents by Active Workload (Recent)</th></tr><tr><th>Agent Name</th><th>Active Tickets</th></tr></thead><tbody>${assigneesHTML}</tbody></table></div><div></div></div>
          <div class="section-title" style="margin-top: 35px;">Active Ticket Metrics <span style="font-weight:normal; font-size:0.85rem; text-transform:none;">(All Time)</span></div>
          <div class="exec-grid-container"><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Status wise count</th></tr></thead><tbody>${statHTML}</tbody></table></div><div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th colspan="2" style="text-align:center;">Priority wise count</th></tr></thead><tbody>${priorityHTML}</tbody></table></div></div>
-         <div class="glass-panel exec-table-panel" style="margin-top: 20px;"><table><thead style="background:var(--th-bg);"><tr><th colspan="4" style="text-align:center;">Active Security Tickets</th></tr><tr><th>Ticket #</th><th>Subject</th><th>Age</th><th>Client Name</th></tr></thead><tbody>${secHTML}</tbody></table></div>
+         <div class="glass-panel exec-table-panel" style="height:fit-content;"><table><thead style="background:var(--th-bg);"><tr><th>Last 7 Days <span style="font-weight:normal; font-size:0.8rem;">(${dateRangeStr})</span></th><th style="font-size:1.2rem; color:var(--accent);">${clickableCount(last7Created, `Last 7 Days (${dateRangeStr})`, last7CreatedList)}</th></tr></thead><tbody><tr><td>Active</td><td>${clickableCount(last7Active, `Active — Last 7 Days (${dateRangeStr})`, last7ActiveList)}</td></tr><tr><td>Closed</td><td>${clickableCount(last7Closed, `Closed — Last 7 Days (${dateRangeStr})`, last7ClosedList)}</td></tr></tbody></table></div>
       `;
     }
 
