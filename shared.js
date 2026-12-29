@@ -149,6 +149,14 @@ function goToSubViewOnPortal(subView) {
   window.location.href = getRouteUrl('portal') + '#' + subView;
 }
 
+function goToDashboardHome(e) {
+  sessionStorage.setItem('sandbox_current_view', 'dashboard');
+  if ((window.PAGE_ID || 'portal') === 'portal' && typeof navigateTo === 'function') {
+    if (e) e.preventDefault();
+    navigateTo('dashboard');
+  }
+}
+
 function openExecutivePage() {
   if (window.currentUserHasAccess('executive')) {
     window.location.href = getRouteUrl('executive');
@@ -391,7 +399,7 @@ function injectUniversalShell() {
         ${backButtonsHtml}
         <div style="display: flex; flex-direction: column; justify-content: center;">
           <h1 id="globalPageTitle" style="display: flex; align-items: center; gap: 10px; margin: 0;">
-            <a href="${portalHomeUrl}" style="display:inline-flex; align-items:center;" title="Go to Support Portal"><img src="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" alt="Mindmatrix" class="brand-logo"></a>
+            <a href="${portalHomeUrl}" onclick="goToDashboardHome(event)" style="display:inline-flex; align-items:center;" title="Go to Support Portal"><img src="https://www.google.com/s2/favicons?domain=mindmatrix.net&sz=128" alt="Mindmatrix" class="brand-logo"></a>
             <span id="headerTitleText">${initialTitle}</span>
           </h1>
           <div id="lastUpdatedText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; font-weight: 500;"></div>
@@ -400,7 +408,7 @@ function injectUniversalShell() {
       </div>
 
       <div class="header-actions" id="headerActionsBar">
-        <a class="icon-btn nav-link ${page === 'portal' ? 'active-nav' : ''}" href="${portalHomeUrl}" data-tooltip="Support Portal">
+        <a class="icon-btn nav-link ${page === 'portal' ? 'active-nav' : ''}" href="${portalHomeUrl}" onclick="goToDashboardHome(event)" data-tooltip="Support Portal">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
         </a>
         ${analyticsNav}
