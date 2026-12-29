@@ -636,6 +636,7 @@ function showLoginScreen() {
   sessionStorage.removeItem('sandbox_current_view');
   document.getElementById('view-secure-app').classList.remove('active');
   document.getElementById('view-login').classList.add('active');
+  renderGoogleButton();
 }
 
 function logout() {
@@ -657,6 +658,18 @@ function renderGoogleButton() {
       context: "signin",
       ux_mode: "popup"
     });
+    const btnContainer = document.querySelector('.g_id_signin');
+    if (btnContainer) {
+      btnContainer.innerHTML = '';
+      google.accounts.id.renderButton(btnContainer, {
+        type: 'standard',
+        shape: 'rectangular',
+        theme: 'outline',
+        text: 'signin_with',
+        size: 'large',
+        logo_alignment: 'left'
+      });
+    }
   }
 }
 
