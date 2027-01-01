@@ -103,6 +103,44 @@
     </div>
   </div>
 
+  <!-- DEV WEEKLY REPORT MODAL (Development Only) -->
+  <div id="devWeeklyReportModal" class="modal-overlay" onclick="if(event.target===this) closeDevWeeklyReportModal()">
+    <div class="modal-content animate-in" style="max-width: 820px; width: 96vw; text-align: left; padding: 20px 24px; max-height: 92vh; display: flex; flex-direction: column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--glass-border); padding-bottom:12px; margin-bottom:12px; flex-wrap:wrap;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; font-weight:700;">Development Weekly Report</h3>
+          <p id="devReportSnapStatus" style="margin:3px 0 0 0; font-size:0.78rem; color:var(--text-muted);">Loading baseline snapshot...</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn-action" id="btnSaveDevSnap" onclick="saveCurrentDevSnapshot()" style="height:34px; font-size:0.8rem; background:#10b981;">Save Snapshot</button>
+          <button class="btn-action" id="btnCopyDevHtml" onclick="copyDevReportHTML()" style="height:34px; font-size:0.8rem; background:var(--accent);">Copy HTML</button>
+          <button class="icon-btn" onclick="closeDevWeeklyReportModal()" title="Close" style="width:34px; height:34px;">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Links Bar (Option A — excluded from exported email HTML) -->
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:8px; margin-bottom:14px; padding:10px 12px; background:rgba(148,163,184,0.08); border:1px solid var(--glass-border); border-radius:10px;">
+        <div>
+          <label style="display:block; font-size:0.68rem; font-weight:600; color:var(--text-muted); margin-bottom:3px; text-transform:uppercase;">View All Tickets URL</label>
+          <input type="url" id="devLinkAllTickets" class="filter-input" placeholder="https://docs.google.com/..." oninput="updateDevReportLinks()" style="width:100%; height:32px; font-size:0.8rem;">
+        </div>
+        <div>
+          <label style="display:block; font-size:0.68rem; font-weight:600; color:var(--text-muted); margin-bottom:3px; text-transform:uppercase;">GitHub Report Sheet URL</label>
+          <input type="url" id="devLinkGithubSheet" class="filter-input" placeholder="https://..." oninput="updateDevReportLinks()" style="width:100%; height:32px; font-size:0.8rem;">
+        </div>
+        <div>
+          <label style="display:block; font-size:0.68rem; font-weight:600; color:var(--text-muted); margin-bottom:3px; text-transform:uppercase;">GitHub Report PPT URL</label>
+          <input type="url" id="devLinkGithubPpt" class="filter-input" placeholder="https://..." oninput="updateDevReportLinks()" style="width:100%; height:32px; font-size:0.8rem;">
+        </div>
+      </div>
+
+      <!-- Isolated Preview Iframe -->
+      <iframe id="devWeeklyReportFrame" style="width:100%; height:64vh; border:1px solid var(--glass-border); border-radius:10px; background:#eef1f5;"></iframe>
+    </div>
+  </div>
+
   <!-- SECURE APP WRAPPER -->
   <div id="view-secure-app" class="page-view">
     <div id="appHeader"></div>
@@ -150,6 +188,7 @@
 
           <div class="btn-group">
             <button class="btn-action" id="btnTempClosed" onclick="openTempClosedModal()" style="background-color: #AF52DE; display: none;">Temp-Closed</button>
+            <button class="btn-action" id="btnDevWeeklyReport" onclick="openDevWeeklyReportModal()" style="background-color: #6c5ce7; display: none;">Dev Weekly Report</button>
             <button class="btn-action" onclick="generateModuleReport()" style="background-color: var(--accent);">Module Wise Report</button>
             <button class="btn-action btn-export" onclick="exportExecutiveToSheet()" id="btnSyncExec">Sync to Google Sheets</button>            
           </div>
@@ -291,6 +330,11 @@
       const tempClosedBtn = document.getElementById('btnTempClosed');
       if (tempClosedBtn) {
         tempClosedBtn.style.display = (selected === 'Development') ? 'inline-flex' : 'none';
+      }
+
+      const devWeeklyBtn = document.getElementById('btnDevWeeklyReport');
+      if (devWeeklyBtn) {
+        devWeeklyBtn.style.display = (selected === 'Development') ? 'inline-flex' : 'none';
       }
       
       if (agentFilterGrp && roleFilterGrp) {
@@ -874,6 +918,497 @@ let currentTempClosedTickets = [];
       }
       const cols = ['col_id', 'col_subject', 'col_client', 'col_priority', 'col_status', 'col_assignee', 'col_created'];
       unifiedExportCSV(`Development_Temp_Closed_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`, currentTempClosedTickets, cols);
+    }
+
+    // ==========================================
+    // DEV WEEKLY REPORT (Modal + Snapshots + Option A Links)
+    // ==========================================
+    let currentDevReportData = null;
+    let cachedDevSnapshots = [];
+
+    function getDevWeekKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    async function fetchDevSnapshotsFromDrive() {
+      try {
+        const res = await fetch(`${PROXY_URL}?action=getDevSnapshots`);
+        const json = await res.json();
+        if (json.success && Array.isArray(json.snapshots)) {
+          cachedDevSnapshots = json.snapshots;
+        }
+      } catch (e) {
+        console.warn('Could not load dev snapshots:', e);
+      }
+      return cachedDevSnapshots;
+    }
+
+    function getPreviousSnapshot(snapshots, currentWeekKey) {
+      if (!snapshots || snapshots.length === 0) return null;
+      const sorted = [...snapshots].sort((a, b) => (a.weekKey || '').localeCompare(b.weekKey || ''));
+      // Prefer the most recent snapshot strictly before today's weekKey
+      const older = sorted.filter(s => s.weekKey < currentWeekKey);
+      return older.length > 0 ? older[older.length - 1] : null;
+    }
+
+    function computeTrendBadge(curr, prev) {
+      if (prev === null || prev === undefined || prev === 0) {
+        return { html: `<span class="trend-pill up" style="background:#f1f5f9;color:#475569;">&#8212; N/A</span>`, sub: 'no baseline' };
+      }
+      const pct = Math.round(((curr - prev) / prev) * 100);
+      if (pct >= 0) {
+        return { html: `<span class="trend-pill up">&#9650; +${pct}%</span>`, sub: 'vs last week' };
+      }
+      return { html: `<span class="trend-pill down">&#9660; ${pct}%</span>`, sub: 'vs last week' };
+    }
+
+    async function openDevWeeklyReportModal() {
+      const modal = document.getElementById('devWeeklyReportModal');
+      const statusEl = document.getElementById('devReportSnapStatus');
+      modal.style.display = 'flex';
+      statusEl.textContent = 'Syncing baseline snapshot from Drive...';
+
+      const snapshots = await fetchDevSnapshotsFromDrive();
+      const weekKey = getDevWeekKey(new Date());
+      const prevSnap = getPreviousSnapshot(snapshots, weekKey);
+      const latestSnap = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;
+
+      // Pre-fill link inputs from the latest saved snapshot if empty
+      const linkAll = document.getElementById('devLinkAllTickets');
+      const linkSheet = document.getElementById('devLinkGithubSheet');
+      const linkPpt = document.getElementById('devLinkGithubPpt');
+      if (latestSnap && latestSnap.links) {
+        if (!linkAll.value) linkAll.value = latestSnap.links.allTickets || '';
+        if (!linkSheet.value) linkSheet.value = latestSnap.links.githubSheet || '';
+        if (!linkPpt.value) linkPpt.value = latestSnap.links.githubPpt || '';
+      }
+
+      if (prevSnap) {
+        statusEl.textContent = `Comparing against snapshot from ${prevSnap.weekKey}`;
+      } else {
+        statusEl.textContent = `No previous week snapshot yet — click "Save Snapshot" to set your baseline.`;
+      }
+
+      buildAndRenderDevReport(prevSnap, weekKey);
+    }
+
+    function closeDevWeeklyReportModal() {
+      document.getElementById('devWeeklyReportModal').style.display = 'none';
+    }
+
+    function buildAndRenderDevReport(prevSnap, weekKey) {
+      const now = new Date();
+      const last7Start = getETMidnightForOffset(-7);
+      const longFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+      const dateRangeLabel = `${longFmt.format(last7Start)} &ndash; ${longFmt.format(now)}`;
+      const generatedLabel = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(now);
+
+      const allDevTickets = (window.allGlobalTickets || []).filter(t => {
+        const dName = t.department ? (t.department.name || t.department) : 'General';
+        return dName === 'Development';
+      });
+
+      const isTempClosed = (t) => {
+        const st = (t.status || '').toLowerCase();
+        return st.includes('temp-closed') || st.includes('temp closed');
+      };
+      const isClosed = (t) => {
+        const st = (t.status || '').toLowerCase();
+        return st.includes('clos') && !isTempClosed(t);
+      };
+
+      const tcReviewCount = allDevTickets.filter(t => isTempClosed(t) && (t.status || '').toLowerCase().includes('review')).length;
+      const tcWipCount = allDevTickets.filter(t => isTempClosed(t) && (t.status || '').toLowerCase().includes('wip')).length;
+
+      const regularDevTickets = allDevTickets.filter(t => !isTempClosed(t));
+      const activeTickets = regularDevTickets.filter(t => !isClosed(t));
+
+      // 1. Role distribution (Active only)
+      let devCount = 0, qaCount = 0, otherCount = 0;
+      activeTickets.forEach(t => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const role = getRoleForAssignee(asn);
+        if (role === 'Dev') devCount++;
+        else if (role === 'QA') qaCount++;
+        else otherCount++;
+      });
+      const totalActive = devCount + qaCount + otherCount;
+      const devPct = totalActive > 0 ? Math.round((devCount / totalActive) * 100) : 0;
+      const qaPct = totalActive > 0 ? Math.round((qaCount / totalActive) * 100) : 0;
+      const otherPct = totalActive > 0 ? Math.round((otherCount / totalActive) * 100) : 0;
+
+      // 2. Executive Summary — Developers ONLY
+      const devResolvedThisWeek = regularDevTickets.filter(t => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        if (getRoleForAssignee(asn) !== 'Dev') return false;
+        if (!isClosed(t) || !t.closedTime) return false;
+        return new Date(t.closedTime) >= last7Start;
+      }).length;
+
+      const prevDevActive = prevSnap && prevSnap.devSummary ? prevSnap.devSummary.active : null;
+      const prevDevResolved = prevSnap && prevSnap.devSummary ? prevSnap.devSummary.resolvedThisWeek : null;
+      const netChange = prevDevActive !== null ? (devCount - prevDevActive) : 0;
+      const netChangeStr = prevDevActive !== null ? (netChange > 0 ? `+${netChange}` : `${netChange}`) : '—';
+      const resolvedChange = prevDevResolved !== null ? (devResolvedThisWeek - prevDevResolved) : 0;
+      const resolvedChangeStr = prevDevResolved !== null ? (resolvedChange > 0 ? `+${resolvedChange}` : `${resolvedChange}`) : '—';
+
+      const prevDeptDev = prevSnap && prevSnap.deptCounts ? prevSnap.deptCounts.dev : null;
+      const prevDeptQa = prevSnap && prevSnap.deptCounts ? prevSnap.deptCounts.qa : null;
+      const prevDeptOther = prevSnap && prevSnap.deptCounts ? prevSnap.deptCounts.other : null;
+
+      const devTrend = computeTrendBadge(devCount, prevDeptDev);
+      const qaTrend = computeTrendBadge(qaCount, prevDeptQa);
+      const otherTrend = computeTrendBadge(otherCount, prevDeptOther);
+
+      // 3. Top 10 Modules — Submitted in last 7 days (ALL roles)
+      const modLast7Map = {};
+      regularDevTickets.forEach(t => {
+        if (new Date(t.createdTime) >= last7Start) {
+          let m = (t.module && t.module.trim() !== '' && t.module !== 'N/A' && t.module !== 'General') ? t.module : 'No Module Selected';
+          modLast7Map[m] = (modLast7Map[m] || 0) + 1;
+        }
+      });
+      const top10Chart = Object.entries(modLast7Map).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const maxBarVal = top10Chart.length > 0 ? top10Chart[0][1] : 1;
+      const chartBarsHtml = top10Chart.length === 0
+        ? `<div style="width:100%; text-align:center; color:#64748b; align-self:center;">No tickets submitted in the last 7 days.</div>`
+        : top10Chart.map(([mod, cnt], idx) => {
+            const hPct = Math.max(8, Math.round((cnt / maxBarVal) * 100));
+            return `
+              <div class="bar-item">
+                <div class="bar-value">${cnt}</div>
+                <div class="bar ${idx === 0 ? 'top' : ''}" style="height: ${hPct}%;"></div>
+                <div class="bar-label">${mod}</div>
+              </div>`;
+          }).join('');
+
+      // 4. Module Breakdown Table — Developers + Testers ONLY (Others excluded)
+      const modDevQaMap = {};
+      activeTickets.forEach(t => {
+        const asn = t.assignee ? (t.assignee.fullName || 'Unassigned') : 'Unassigned';
+        const role = getRoleForAssignee(asn);
+        if (role !== 'Dev' && role !== 'QA') return;
+        let m = (t.module && t.module.trim() !== '' && t.module !== 'N/A' && t.module !== 'General') ? t.module : 'No Module Selected';
+        if (!modDevQaMap[m]) modDevQaMap[m] = { dev: 0, qa: 0 };
+        if (role === 'Dev') modDevQaMap[m].dev++;
+        else modDevQaMap[m].qa++;
+      });
+      const top10Table = Object.entries(modDevQaMap)
+        .map(([mod, c]) => ({ mod, dev: c.dev, qa: c.qa, total: c.dev + c.qa }))
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 10);
+
+      const tableRowsHtml = top10Table.length === 0
+        ? `<tr><td colspan="4" style="text-align:center; color:#64748b;">No Developer or Tester tickets found.</td></tr>`
+        : top10Table.map(r => `
+            <tr>
+              <td>${r.mod}</td>
+              <td class="num-col">${r.dev}</td>
+              <td class="num-col">${r.qa}</td>
+              <td class="num-col">${r.total}</td>
+            </tr>`).join('');
+
+      const linkAll = (document.getElementById('devLinkAllTickets')?.value || '#').trim() || '#';
+      const linkSheet = (document.getElementById('devLinkGithubSheet')?.value || '#').trim() || '#';
+      const linkPpt = (document.getElementById('devLinkGithubPpt')?.value || '#').trim() || '#';
+
+      currentDevReportData = {
+        weekKey,
+        generatedAt: now.toISOString(),
+        deptCounts: { dev: devCount, qa: qaCount, other: otherCount },
+        devSummary: { active: devCount, resolvedThisWeek: devResolvedThisWeek },
+        links: { allTickets: linkAll, githubSheet: linkSheet, githubPpt: linkPpt }
+      };
+
+      const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Module-wise Development Tickets</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #eef1f5; margin: 0; padding: 24px 12px; color: #1f2937; line-height: 1.5; }
+  .report-wrapper { max-width: 720px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0; }
+  .header { background: linear-gradient(135deg, #16243d 0%, #1e3254 100%); color: #ffffff; padding: 20px 32px 22px; }
+  .header-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 14px; }
+  .brand { font-size: 1.35em; font-weight: 800; letter-spacing: -0.5px; color: #ffffff; display: inline-block; }
+  .brand::after { content: ""; display: block; width: 100%; height: 2px; background: linear-gradient(90deg, #e11d48 0%, #6366f1 100%); border-radius: 2px; margin-top: 2px; }
+  .report-type { font-size: 0.7em; font-weight: 700; text-transform: uppercase; letter-spacing: 1.4px; color: #cbd5e1; background: rgba(255, 255, 255, 0.08); padding: 4px 10px; border-radius: 20px; }
+  .header-date { font-size: 0.76em; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; margin-bottom: 4px; }
+  .header h1 { margin: 0 0 4px 0; font-size: 1.65em; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
+  .header-desc { font-size: 0.85em; margin: 0 0 14px 0; color: #cbd5e1; max-width: 600px; }
+  .total-stat-container { display: inline-flex; align-items: center; gap: 14px; }
+  .total-stat-container .big-num { font-size: 2.8em; font-weight: 800; line-height: 1; letter-spacing: -1px; color: #ffffff; }
+  .total-divider { width: 2px; height: 36px; background-color: #64748b; border-radius: 2px; }
+  .total-stat-container .stat-label { font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.8px; color: #cbd5e1; font-weight: 600; }
+  .total-stat-container .stat-label small { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; color: #94a3b8; margin-top: 1px; }
+  .content { padding: 26px 32px; }
+  .section { margin-bottom: 28px; }
+  .section:last-child { margin-bottom: 0; }
+  .section-eyebrow { font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.9px; color: #64748b; font-weight: 600; margin-bottom: 4px; }
+  .section-title { font-size: 1.15em; font-weight: 700; color: #0f172a; margin: 0 0 14px 0; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
+  .section-title .title-sub { font-size: 0.75em; font-weight: 500; color: #64748b; margin-left: 6px; }
+  .role-distribution { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .role-card { padding: 18px 18px 20px; border-radius: 10px; border: 1px solid #e2e8f0; background-color: #ffffff; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03); display: flex; flex-direction: column; }
+  .role-card.developer { border-top: 4px solid #6c5ce7; }
+  .role-card.tester { border-top: 4px solid #10b981; }
+  .role-card.other { border-top: 4px solid #f59e0b; }
+  .role-title { text-align: center; font-weight: 700; font-size: 1.05em; color: #0f172a; margin-bottom: 16px; }
+  .role-stats-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .role-count-col { display: flex; flex-direction: column; gap: 2px; }
+  .role-count { font-size: 2.4em; font-weight: 800; line-height: 1; color: #0f172a; font-variant-numeric: tabular-nums; }
+  .role-unit { font-size: 0.9em; font-weight: 500; color: #64748b; }
+  .role-trend-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .trend-pill { font-size: 0.78em; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .trend-pill.up { background-color: #ecfdf5; color: #059669; }
+  .trend-pill.down { background-color: #fef2f2; color: #dc2626; }
+  .trend-sub { font-size: 0.72em; color: #64748b; white-space: nowrap; }
+  .role-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .role-pct { font-size: 0.85em; font-weight: 700; color: #1e293b; min-width: 32px; }
+  .role-bar-track { flex: 1; height: 8px; background-color: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .role-bar-fill { height: 100%; border-radius: 999px; }
+  .developer .role-bar-fill { background-color: #6c5ce7; width: ${devPct}%; }
+  .tester .role-bar-fill { background-color: #10b981; width: ${qaPct}%; }
+  .other .role-bar-fill { background-color: #f59e0b; width: ${otherPct}%; }
+  .role-desc { font-size: 0.78em; color: #64748b; line-height: 1.4; margin-top: auto; }
+  .executive-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .summary-card { background-color: #f4f2fc; border: 1px solid #e9e4f8; padding: 16px 20px; border-radius: 6px; }
+  .summary-card .stat { font-size: 2em; font-weight: 800; color: #1e293b; line-height: 1.1; margin-bottom: 6px; }
+  .summary-card .desc { font-size: 0.74em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; }
+  .chart-card { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background-color: #ffffff; }
+  .chart-header { background-color: #16243d; color: #ffffff; padding: 14px 18px; }
+  .chart-header h3 { margin: 0; font-size: 0.98em; font-weight: 700; }
+  .chart-header .chart-sub { font-size: 0.8em; font-weight: 400; color: #cbd5e1; margin-left: 6px; }
+  .bar-chart { display: flex; align-items: flex-end; justify-content: space-between; height: 195px; padding: 26px 14px 14px; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); gap: 8px; }
+  .bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 0; }
+  .bar-value { font-size: 0.74em; font-weight: 700; color: #334155; margin-bottom: 5px; }
+  .bar { width: 100%; max-width: 30px; border-radius: 4px 4px 0 0; background-color: #94adc9; }
+  .bar.top { background-color: #6d28d9; }
+  .bar-label { font-size: 0.62em; line-height: 1.2; color: #475569; font-weight: 600; text-align: center; margin-top: 7px; min-height: 28px; word-wrap: break-word; }
+  .table-wrap { border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+  th { background-color: #ecfdf5; color: #334155; font-weight: 700; font-size: 0.82em; text-transform: uppercase; letter-spacing: 0.4px; text-align: left; padding: 10px 12px; border-bottom: 2px solid #d1fae5; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+  tr:last-child td { border-bottom: none; }
+  .num-col { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .table-note { font-size: 0.8em; color: #64748b; margin-top: 10px; font-style: italic; }
+  .temp-closed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .temp-closed-card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; }
+  .temp-closed-info { display: flex; align-items: center; gap: 10px; }
+  .temp-closed-label { font-size: 0.9em; font-weight: 600; color: #334155; }
+  .status-pill { font-size: 0.7em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 3px 8px; border-radius: 999px; }
+  .status-pill.review { background-color: #e0e7ff; color: #4338ca; }
+  .status-pill.wip { background-color: #fef3c7; color: #b45309; }
+  .temp-closed-count { font-size: 1.5em; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; }
+  .temp-closed-note { font-size: 0.78em; color: #64748b; margin-top: 10px; padding-left: 2px; }
+  .action-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .action-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; text-decoration: none; }
+  .action-icon { flex-shrink: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #475569; }
+  .action-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .action-item-title { font-size: 0.88em; font-weight: 700; color: #0f172a; line-height: 1.25; }
+  .action-link { font-size: 0.78em; font-weight: 600; color: #4338ca; white-space: nowrap; }
+  .footer { background-color: #ffffff; border-top: 1px solid #e2e8f0; padding: 24px 32px 22px; }
+  .footer-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .signature .regards { font-size: 0.82em; color: #64748b; margin-bottom: 6px; }
+  .signature h4 { margin: 0 0 2px 0; font-size: 1.05em; color: #0f172a; }
+  .signature p { margin: 0; font-size: 0.82em; color: #64748b; }
+  .footer-brand { text-align: right; }
+  .footer-brand .logo-text { font-size: 1.4em; font-weight: 800; color: #16243d; letter-spacing: -0.5px; display: inline-block; }
+  .footer-brand .logo-text::after { content: ""; display: block; width: 100%; height: 2px; background: linear-gradient(90deg, #e11d48, #6366f1); margin-top: 1px; }
+  .footer-brand .tagline { font-size: 0.65em; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; margin-top: 3px; }
+  .footer-contact { display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.76em; color: #64748b; padding-top: 14px; border-top: 1px solid #f1f5f9; margin-bottom: 18px; }
+  .cta-banner { background-color: #16243d; color: #ffffff; text-align: center; padding: 15px 20px; border-radius: 6px; margin-bottom: 14px; }
+  .cta-banner .cta-main { font-size: 0.88em; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }
+  .cta-banner .cta-sub { font-size: 0.72em; color: #94a3b8; margin-top: 3px; letter-spacing: 0.4px; text-transform: uppercase; }
+  .legal-note { font-size: 0.68em; color: #94a3b8; line-height: 1.4; border-top: 1px solid #f1f5f9; padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="report-wrapper">
+  <div class="header">
+    <div class="header-top">
+      <div class="brand">mindmatrix</div>
+      <div class="report-type">Weekly Report</div>
+    </div>
+    <div class="header-date">${dateRangeLabel}</div>
+    <h1>Weekly Module-wise Development Tickets</h1>
+    <p class="header-desc">This report summarizes ticket loads distributed across Development, QA, and Other departments, along with module-level volume and velocity metrics.</p>
+    <div class="total-stat-container">
+      <div class="big-num">${totalActive}</div>
+      <div class="total-divider"></div>
+      <div class="stat-label">
+        Total Tickets Across All Departments
+        <small>See breakdown below for accurate development load</small>
+      </div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="section">
+      <h2 class="section-title">Ticket Workload by Department</h2>
+      <div class="role-distribution">
+        <div class="role-card developer">
+          <div class="role-title">Developers</div>
+          <div class="role-stats-row">
+            <div class="role-count-col"><div class="role-count">${devCount}</div><div class="role-unit">Tickets</div></div>
+            <div class="role-trend-col">${devTrend.html}<span class="trend-sub">${devTrend.sub}</span></div>
+          </div>
+          <div class="role-bar-row"><span class="role-pct">${devPct}%</span><div class="role-bar-track"><div class="role-bar-fill"></div></div></div>
+          <div class="role-desc">Tickets assigned to the Developers team</div>
+        </div>
+        <div class="role-card tester">
+          <div class="role-title">Testers (QA)</div>
+          <div class="role-stats-row">
+            <div class="role-count-col"><div class="role-count">${qaCount}</div><div class="role-unit">Tickets</div></div>
+            <div class="role-trend-col">${qaTrend.html}<span class="trend-sub">${qaTrend.sub}</span></div>
+          </div>
+          <div class="role-bar-row"><span class="role-pct">${qaPct}%</span><div class="role-bar-track"><div class="role-bar-fill"></div></div></div>
+          <div class="role-desc">Tickets assigned to the Testers team</div>
+        </div>
+        <div class="role-card other">
+          <div class="role-title">Others</div>
+          <div class="role-stats-row">
+            <div class="role-count-col"><div class="role-count">${otherCount}</div><div class="role-unit">Tickets</div></div>
+            <div class="role-trend-col">${otherTrend.html}<span class="trend-sub">${otherTrend.sub}</span></div>
+          </div>
+          <div class="role-bar-row"><span class="role-pct">${otherPct}%</span><div class="role-bar-track"><div class="role-bar-fill"></div></div></div>
+          <div class="role-desc">Tickets assigned outside Developer &amp; Tester teams</div>
+        </div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-eyebrow">Report Date: ${dateRangeLabel}</div>
+      <h2 class="section-title">Executive Summary &ndash; Developers</h2>
+      <div class="executive-summary">
+        <div class="summary-card"><div class="stat">${devCount}</div><div class="desc">Active Tickets</div></div>
+        <div class="summary-card"><div class="stat">${netChangeStr}</div><div class="desc">Net Change vs Previous Week (${prevDevActive !== null ? prevDevActive : 'N/A'})</div></div>
+        <div class="summary-card"><div class="stat">${devResolvedThisWeek}</div><div class="desc">Resolved This Week</div></div>
+        <div class="summary-card"><div class="stat">${resolvedChangeStr}</div><div class="desc">Resolved Change vs Previous Week (${prevDevResolved !== null ? prevDevResolved : 'N/A'})</div></div>
+      </div>
+    </div>
+    <div class="section">
+      <h2 class="section-title">Ticket Volume by Module</h2>
+      <div class="chart-card">
+        <div class="chart-header"><h3>Top 10 Modules Shown <span class="chart-sub">(Tickets submitted in last 7 days)</span></h3></div>
+        <div class="bar-chart">${chartBarsHtml}</div>
+      </div>
+    </div>
+    <div class="section">
+      <h2 class="section-title">Module Breakdown (Developers and Testers) <span class="title-sub">(Top 10 from total tickets)</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Module</th><th class="num-col">Developers</th><th class="num-col">Testers</th><th class="num-col">Total Tickets</th></tr></thead>
+          <tbody>${tableRowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="table-note">Note: Showing top 10 modules based on total tickets. To view all modules, please refer to the report attached below.</div>
+    </div>
+    <div class="section">
+      <div class="temp-closed-grid">
+        <div class="temp-closed-card">
+          <div class="temp-closed-info"><span class="temp-closed-label">Temp Closed</span><span class="status-pill review">Review</span></div>
+          <div class="temp-closed-count">${tcReviewCount}</div>
+        </div>
+        <div class="temp-closed-card">
+          <div class="temp-closed-info"><span class="temp-closed-label">Temp Closed</span><span class="status-pill wip">WIP</span></div>
+          <div class="temp-closed-count">${tcWipCount}</div>
+        </div>
+      </div>
+      <div class="temp-closed-note">Note: Tickets with a "Temp Closed" status are not included in the total count.</div>
+    </div>
+    <div class="section">
+      <h2 class="section-title">Reports &amp; Links</h2>
+      <div class="action-list">
+        <a id="rptLinkAll" href="${linkAll}" target="_blank" class="action-item">
+          <div class="action-icon">&#128196;</div>
+          <div class="action-text"><div class="action-item-title">View All Tickets</div><span class="action-link">(Open Sheet) &rarr;</span></div>
+        </a>
+        <a id="rptLinkSheet" href="${linkSheet}" target="_blank" class="action-item">
+          <div class="action-icon">&#128202;</div>
+          <div class="action-text"><div class="action-item-title">GitHub Report Sheet</div><span class="action-link">(Open Link) &rarr;</span></div>
+        </a>
+        <a id="rptLinkPpt" href="${linkPpt}" target="_blank" class="action-item">
+          <div class="action-icon">&#128253;</div>
+          <div class="action-text"><div class="action-item-title">GitHub Report PPT</div><span class="action-link">(Open Link) &rarr;</span></div>
+        </a>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <div class="footer-top">
+      <div class="signature"><div class="regards">Regards,</div><h4>Yugesh Kurukula</h4><p>Director, Software Engineering</p><p>mindmatrix</p></div>
+      <div class="footer-brand"><div class="logo-text">mindmatrix</div><div class="tagline">Enablement. Engineered.</div></div>
+    </div>
+    <div class="footer-contact">
+      <div><div>2600 Boyce Plaza Road, Suite 104, Pittsburgh, PA 15241</div><div>Phone: +1 (412) 381-0230 &bull; <a href="https://www.mindmatrix.net" style="color:#4f46e5; text-decoration:none;">mindmatrix.net</a></div></div>
+      <div style="text-align: right;"><div>Generated: ${generatedLabel}</div><div>System: Zoho Desk Auto-Report</div></div>
+    </div>
+    <div class="cta-banner"><div class="cta-main">The Multi-Partner Ecosystem Era</div><div class="cta-sub">Built for modern channel teams</div></div>
+    <div class="legal-note">This message is confidential and intended solely for the use of the individual or entity to whom it is addressed. If you have received this report in error, please notify the sender immediately and delete it from your system.</div>
+  </div>
+</div>
+</body>
+</html>`;
+
+      document.getElementById('devWeeklyReportFrame').srcdoc = html;
+    }
+
+    function updateDevReportLinks() {
+      const iframe = document.getElementById('devWeeklyReportFrame');
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      if (!doc) return;
+      const allUrl = (document.getElementById('devLinkAllTickets').value || '#').trim() || '#';
+      const sheetUrl = (document.getElementById('devLinkGithubSheet').value || '#').trim() || '#';
+      const pptUrl = (document.getElementById('devLinkGithubPpt').value || '#').trim() || '#';
+      const a1 = doc.getElementById('rptLinkAll'); if (a1) a1.href = allUrl;
+      const a2 = doc.getElementById('rptLinkSheet'); if (a2) a2.href = sheetUrl;
+      const a3 = doc.getElementById('rptLinkPpt'); if (a3) a3.href = pptUrl;
+      if (currentDevReportData) {
+        currentDevReportData.links = { allTickets: allUrl, githubSheet: sheetUrl, githubPpt: pptUrl };
+      }
+    }
+
+    async function saveCurrentDevSnapshot() {
+      if (!currentDevReportData) return;
+      updateDevReportLinks();
+      const btn = document.getElementById('btnSaveDevSnap');
+      const statusEl = document.getElementById('devReportSnapStatus');
+      btn.textContent = 'Saving...';
+      btn.disabled = true;
+      try {
+        const res = await fetch(PROXY_URL, {
+          method: 'POST',
+          credentials: 'omit',
+          body: JSON.stringify({ action: 'saveDevSnapshot', snapshot: currentDevReportData })
+        });
+        const result = await res.json();
+        if (result.error) throw new Error(result.error);
+        cachedDevSnapshots = result.snapshots || cachedDevSnapshots;
+        statusEl.textContent = `Snapshot saved for ${currentDevReportData.weekKey}!`;
+        btn.textContent = 'Saved!';
+      } catch (err) {
+        alert('Failed to save snapshot: ' + err.message);
+        btn.textContent = 'Save Failed';
+      }
+      setTimeout(() => {
+        btn.textContent = 'Save Snapshot';
+        btn.disabled = false;
+      }, 2000);
+    }
+
+    function copyDevReportHTML() {
+      const iframe = document.getElementById('devWeeklyReportFrame');
+      const html = iframe.contentDocument ? iframe.contentDocument.documentElement.outerHTML : iframe.srcdoc;
+      navigator.clipboard.writeText(html).then(() => {
+        const btn = document.getElementById('btnCopyDevHtml');
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.style.background = '#10b981';
+        setTimeout(() => { btn.textContent = orig; btn.style.background = 'var(--accent)'; }, 1800);
+      });
     }
     
   </script>
